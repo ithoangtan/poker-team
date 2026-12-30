@@ -29,7 +29,9 @@ export class Host {
 
   hear(id, message) {
     this.lastSeen.set(id, this.now());
-    if (message.t === 'join') {
+    if (message.t === 'history') {
+      this.sendHistory(id);
+    } else if (message.t === 'join') {
       if (this.table.join(id, message)) this.changed();
       else this.sendFull(id);
     } else if (message.t !== 'ping' && this.table.handle(id, message)) {
@@ -74,6 +76,10 @@ export class Host {
   publish() {}
 
   sendFull() {}
+
+  historyOf(id = this.myId) { return G.historyFor(this.table.game, id); }
+
+  sendHistory() {}
 
   close() {}
 }
@@ -123,6 +129,11 @@ export class RelayHost extends Host {
   async sendFull(id) {
     const key = await this.keyFor(id);
     if (key) this.toPlayer(id, await seal(this.secrets.key, { k: 'full', d: await seal(key, { full: true }) }));
+  }
+
+  async sendHistory(id) {
+    const key = await this.keyFor(id);
+    if (key) this.toPlayer(id, await seal(this.secrets.key, { k: 'history', d: await seal(key, this.historyOf(id)) }));
   }
 
   nextSeq() {
@@ -223,6 +234,8 @@ export class NearHost extends Host {
   }
 
   sendFull(id) { this.sendOn(this.channels.get(id), { full: true }); }
+
+  sendHistory(id) { this.sendOn(this.channels.get(id), { history: this.historyOf(id) }); }
 
   sendOn(channel, message) {
     if (channel?.readyState === 'open') channel.send(JSON.stringify(message));

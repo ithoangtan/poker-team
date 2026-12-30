@@ -46,7 +46,7 @@ const moveName = (view, a) => ({
 
 export function coachHtml(view, analysis) {
   if (view.street === 'waiting') return '<p><b>Chờ bắt đầu.</b> Mỗi ván bạn nhận 2 lá riêng, ghép với 5 lá chung để ra tay bài 5 lá mạnh nhất.</p>';
-  if (view.street === 'showdown') return view.result ? `<p><b>Vì sao?</b> ${explainResult(view)}</p>` : '';
+  if (view.street === 'showdown') return view.result ? `<p><b>Vì sao?</b> ${explainResult(view)}</p>${paidLine(view)}` : '';
   const [title, note] = STREETS[view.street];
   if (!analysis) return `<p><b>${title}.</b> Bạn không tham gia ván này nữa, xem mọi người chơi tiếp nhé.</p>`;
   const win = Math.round(analysis.equity * 100);
@@ -58,6 +58,12 @@ export function coachHtml(view, analysis) {
 }
 
 export const shortName = (name) => name.replace(' và ', ', ').replace('Mậu thầu, lá cao', 'Lá cao').replace('Thùng cao nhất', 'Thùng').replace(/^(Thùng phá sảnh).*/, '$1');
+
+function paidLine(view) {
+  const paid = view.seats.filter((p) => p?.inHand && p.paid).sort((a, b) => b.paid - a.paid);
+  const text = paid.map((p) => `${p.id === view.seats[view.mySeat]?.id ? 'Bạn' : escapeHtml(p.name)} ${money(p.paid)}`).join(', ');
+  return text ? `<p class="draw"><b>Đã bỏ ván này:</b> ${text}.</p>` : '';
+}
 
 export function handOf(view, p) {
   if (view.street !== 'showdown' || !p?.cards || p.folded || view.board.length < 5) return null;

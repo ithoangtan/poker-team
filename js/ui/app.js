@@ -5,6 +5,7 @@ import { Host, NearHost, RelayHost } from '../net/host.js';
 import { NearGuest, RelayGuest } from '../net/client.js';
 import { closeNear, openInvite, openJoin, openNearMenu, prepareNear } from './near.js';
 import { $, AVATARS, confirmBox, escapeHtml, money, toast } from './parts.js';
+import { openHistory, receiveHistory, refreshHistory } from './history.js';
 import { sound, soundsBetween } from './sound.js';
 import { openGuide } from './guide.js';
 import { analyse, coachHtml } from './coach-panel.js';
@@ -197,6 +198,14 @@ function send(message) {
   else session.link?.send(message);
 }
 
+function askHistory() {
+  if (session.host) receiveHistory(session.host.historyOf());
+  else if (session.link) {
+    session.link.onHistory = receiveHistory;
+    session.link.send({ t: 'history' });
+  }
+}
+
 function showView(view) {
   const before = session.view;
   session.view = view;
@@ -210,6 +219,7 @@ function showView(view) {
   renderTable(view, { canKick: (p) => isHost && p.id !== view.ownerId && (!view.running || Boolean(view.champion) || !p.online || p.away) });
   renderActions(view, { isHost, send, share });
   renderCoach();
+  $('historyBtn').hidden = !view.handNo && view.matchNo < 2;
   $('blindInfo').innerHTML = view.handNo ? `<span>Ván ${view.handNo} ·</span> <span><span class="long">Mù </span>${money(view.bigBlind / 2)}/${money(view.bigBlind)}</span>` : '';
   const myTurn = Boolean(view.legal);
   if (myTurn && before?.turnNo !== view.turnNo) {
@@ -266,6 +276,7 @@ function beat() {
   const { view } = session;
   if (view?.timeLeft) updateTurnClock(view, view.timeLeft - (Date.now() - session.viewAt));
   tickWhenHurried(view);
+  refreshHistory();
   const notice = noticeText(Date.now() - session.startedAt);
   $('rescanBtn').hidden = !(session.mode === 'near-guest' && session.link?.lost);
   $('notice').hidden = !notice;
@@ -369,6 +380,7 @@ function setup() {
   $('notThisRoom').onclick = () => { history.replaceState(null, '', location.pathname); showLobby(); };
   $('leaveBtn').onclick = askLeave;
   $('shareBtn').onclick = share;
+  $('historyBtn').onclick = () => openHistory({ ask: askHistory, view: () => session.view });
   $('coachBtn').onclick = () => {
     coachOn = !coachOn;
     localStorage.setItem('poker.coach', coachOn ? 'on' : 'off');

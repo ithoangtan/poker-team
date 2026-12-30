@@ -111,5 +111,8 @@ await Promise.all([...players.map(play), drop()]);
 await wait(2500);
 console.log(JSON.stringify({ vôĐịch: champion, lộBài: leaks, lỗi: errors.slice(0, 4) }));
 for (const [i, p] of players.entries()) console.log(names[i], JSON.stringify(await p.evaluate(() => [document.getElementById('banner').innerText.split('\n')[0], [...document.querySelectorAll('.plate span')].map((x) => x.textContent).sort().join(' ')])));
+await guests[0].click('#historyBtn');
+await guests[0].waitForSelector('.h-hand:not(.h-total)', { timeout: 6000 });
+console.log('khách xem lịch sử khi không có internet:', await guests[0].locator('.h-hand:not(.h-total)').count(), 'ván');
 await guests.at(-1).screenshot({ path: 'tests/shots/near-final.png' });
 process.exit(0);

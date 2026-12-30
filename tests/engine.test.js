@@ -139,7 +139,11 @@ test('3000 trận ngẫu nhiên: chip không mất, không kẹt lượt, luôn 
         for (const p of g.seats) if (p) assert.ok(p.chips >= 0 && Number.isInteger(p.chips));
       }
       assert.equal(total(g), sum);
+      const entry = g.history.at(-1);
+      assert.equal(entry.players.reduce((n, p) => n + p.gain - p.paid, 0), 0);
+      assert.equal(entry.actions.length > 0 && entry.no, g.handNo);
     }
+    assert.ok(g.history.length <= 40);
   }
 });
 

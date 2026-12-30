@@ -69,6 +69,7 @@ await Promise.all(Object.entries(sizes).filter(([l]) => !only.length || only.inc
       await wait(600);
       await check('chọn');
       if (!shot.chon) { shot.chon = 1; await page.screenshot({ path: `tests/shots/m${bots}-${label}-chon.png` }); }
+      if (!shot.su) { shot.su = 1; await page.click('#historyBtn'); await wait(400); await check('lịch sử'); await page.screenshot({ path: `tests/shots/m${bots}-${label}-su.png` }); await page.click('#historyClose'); }
       await page.click('#nextBtn', { timeout: 300 }).catch(() => {});
     }
     if (s.turn) await page.click('#callBtn', { timeout: 600 }).catch(() => {});

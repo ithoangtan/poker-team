@@ -69,5 +69,15 @@ await wait(500);
 await host.click('#dealBtn');
 await host.waitForFunction(() => /Ván 3/.test(document.getElementById('blindInfo').textContent), null, { timeout: 8000 });
 report.chủBànChiaLuôn = await hand(host);
+report.lịchSử = [];
+for (const [i, page] of pages.entries()) {
+  await page.click('#historyBtn');
+  await page.waitForSelector('.h-hand:not(.h-total)', { timeout: 9000 });
+  await page.locator('.h-hand:not(.h-total) summary').first().click();
+  await wait(400);
+  report.lịchSử.push(await page.evaluate(() => ({ sốVán: document.querySelectorAll('.h-hand:not(.h-total)').length, trận: [...document.querySelectorAll('.h-total li')].map((l) => l.innerText.replace(/\n+/g, ' ')), tràn: document.getElementById('history').scrollWidth - document.getElementById('history').clientWidth })));
+  await page.screenshot({ path: `tests/shots/lich-su-${i}.png` });
+  await page.click('#historyClose');
+}
 console.log(JSON.stringify({ ...report, lỗi: errors }));
 process.exit(0);

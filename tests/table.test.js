@@ -156,3 +156,32 @@ test('đủ người bấm Ván mới mới chia; người mất mạng không g
   later();
   assert.equal(w.table.game.handNo, hand + 2);
 });
+
+test('lịch sử: số chip bỏ ra và lời lỗ khớp, không lộ bài người đã úp', () => {
+  const w = freshHand(['an', 'binh', 'chi']);
+  const g = w.table.game;
+  const start = Object.fromEntries(g.seats.filter(Boolean).map((p) => [p.id, p.chips + p.totalBet]));
+  assert.deepEqual(w.table.viewOf('an').seats.filter(Boolean).map((p) => p.paid).sort((a, b) => a - b), [0, 25, 50]);
+  callDown(w);
+  const [entry] = G.historyFor(g, 'an');
+  assert.equal(entry.players.reduce((n, p) => n + p.gain - p.paid, 0), 0);
+  for (const p of entry.players) assert.equal(start[p.id] - p.paid + p.gain, g.seats[G.seatOf(g, p.id)].chips);
+  assert.equal(entry.pot, entry.players.reduce((n, p) => n + p.paid, 0));
+  assert.equal(entry.actions.reduce((n, a) => n + a[3], 0), entry.pot);
+  const winners = Object.keys(g.result.gains);
+  const loser = ['an', 'binh', 'chi'].find((id) => !winners.includes(id));
+  const seen = (viewer) => G.historyFor(g, viewer)[0].players.find((p) => p.id === loser);
+  if (loser) {
+    assert.equal(seen('nguoi-xem').cards, undefined);
+    assert.equal(seen('nguoi-xem').hand, undefined);
+    assert.equal(seen(loser).cards.length, 2);
+    w.table.handle(loser, { t: 'show' });
+    assert.equal(seen('nguoi-xem').cards.length, 2);
+  }
+  w.table.handle('an', { t: 'deal' });
+  w.step(); w.step();
+  assert.equal(g.handNo ? w.table.game.handNo : 0, 2);
+  const kept = G.historyFor(w.table.game, 'nguoi-xem');
+  assert.equal(kept.length, 1);
+  if (loser) assert.equal(kept[0].players.find((p) => p.id === loser).cards.length, 2);
+});

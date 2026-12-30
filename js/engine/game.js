@@ -24,8 +24,15 @@ export function createGame({ startChips = 1000, bigBlind = 20, growEvery = 8 } =
     bigBlindSeat: -1,
     result: null,
     champion: null,
+    history: [],
+    matchNo: 1,
+    actions: [],
   };
 }
+
+const HISTORY_LIMIT = 40;
+const STREET_ORDER = ['preflop', 'flop', 'turn', 'river'];
+const note = (g, p, amount) => (g.actions ??= []).push([STREET_ORDER.indexOf(g.street), p.id, p.lastAction, amount]);
 
 export const isPlaying = (g) => ['preflop', 'flop', 'turn', 'river'].includes(g.street);
 export const seatOf = (g, id) => g.seats.findIndex((p) => p?.id === id);
@@ -69,6 +76,7 @@ export function removePlayer(g, id) {
     if (!player.folded) foldSeat(g, seat);
     if (isPlaying(g)) return;
   }
+  if (g.street === 'showdown') sealHistory(g);
   g.seats[seat] = null;
 }
 
@@ -94,6 +102,7 @@ export function clearLeavers(g) {
 
 export function startHand(g, randomInt) {
   if (isPlaying(g)) return false;
+  if (g.street === 'showdown') sealHistory(g);
   clearLeavers(g);
   if (readyPlayers(g).length < 2) return false;
   const dealt = new Set(readyPlayers(g));
@@ -123,6 +132,8 @@ export function startHand(g, randomInt) {
   post(g.seats[g.bigBlindSeat], g.bigBlind);
   g.seats[g.smallBlindSeat].lastAction = 'Mù nhỏ';
   g.seats[g.bigBlindSeat].lastAction = 'Mù lớn';
+  g.actions = [];
+  for (const seat of [g.smallBlindSeat, g.bigBlindSeat]) note(g, g.seats[seat], g.seats[seat].bet);
   g.currentBet = g.bigBlind;
   g.minRaise = g.bigBlind;
   g.toAct = g.bigBlindSeat;
@@ -144,6 +155,7 @@ function foldSeat(g, seat) {
   const p = g.seats[seat];
   p.folded = true;
   p.lastAction = 'Bỏ bài';
+  note(g, p, 0);
   if (contenders(g).length === 1 || seat === g.toAct || roundIsSettled(g)) progress(g);
 }
 
@@ -152,6 +164,7 @@ export function act(g, id, action) {
   const legal = seat >= 0 ? legalActions(g, seat) : null;
   if (!legal) return false;
   const p = g.seats[seat];
+  const before = p.totalBet;
   if (action.type === 'fold') {
     foldSeat(g, seat);
     return true;
@@ -179,6 +192,7 @@ export function act(g, id, action) {
     return false;
   }
   p.acted = true;
+  note(g, p, p.totalBet - before);
   progress(g);
   return true;
 }
@@ -278,9 +292,41 @@ function showdown(g) {
   endHand(g);
 }
 
+function recordHand(g) {
+  const { gains, hands, shown } = g.result;
+  g.history = [...(g.history ?? []), {
+    match: g.matchNo ?? 1,
+    no: g.handNo,
+    board: [...g.board],
+    pot: Object.values(gains).reduce((sum, n) => sum + n, 0),
+    compared: shown,
+    players: g.seats.filter((p) => p?.inHand).map((p) => ({
+      id: p.id, name: p.name, paid: p.totalBet, gain: gains[p.id] ?? 0, folded: p.folded, cards: p.cards, hand: hands[p.id]?.name ?? '', open: false,
+    })),
+    actions: g.actions ?? [],
+  }].slice(-HISTORY_LIMIT);
+}
+
+export function historyFor(g, id) {
+  const last = g.history?.at(-1);
+  return (g.history ?? []).map((entry) => ({
+    ...entry,
+    players: entry.players.map(({ cards, hand, open, ...p }) => {
+      const visible = open || p.id === id || (entry === last && g.street === 'showdown' && g.seats[seatOf(g, p.id)]?.shown);
+      return visible ? { ...p, cards, hand } : p;
+    }),
+  }));
+}
+
+function sealHistory(g) {
+  const last = g.history?.at(-1);
+  if (last) for (const p of last.players) p.open ||= Boolean(g.seats[seatOf(g, p.id)]?.shown);
+}
+
 function endHand(g) {
   g.street = 'showdown';
   g.toAct = -1;
+  recordHand(g);
   for (const p of g.seats) {
     if (!p) continue;
     p.bet = 0;
@@ -329,6 +375,8 @@ export function rebuy(g, id) {
 
 export function restartMatch(g) {
   if (isPlaying(g)) return false;
+  sealHistory(g);
+  g.matchNo = (g.matchNo ?? 1) + 1;
   clearLeavers(g);
   for (const p of g.seats) {
     if (p) Object.assign(p, { chips: g.startChips, rebuys: 0, away: false, inHand: false, folded: false, cards: [], lastAction: '', shown: false, mucked: false, ready: false });
@@ -343,6 +391,8 @@ function publicResult(g) {
   return { ...g.result, hands: Object.fromEntries(open) };
 }
 
+const paidLast = (g, id) => (g.street === 'showdown' ? g.history?.at(-1)?.players.find((p) => p.id === id)?.paid ?? 0 : 0);
+
 export function viewFor(g, id) {
   const mySeat = seatOf(g, id);
   return {
@@ -354,6 +404,7 @@ export function viewFor(g, id) {
     bigBlind: g.bigBlind,
     nextBlindIn: g.growEvery ? g.growEvery - ((Math.max(1, g.handNo) - 1) % g.growEvery) : 0,
     startChips: g.startChips,
+    matchNo: g.matchNo ?? 1,
     currentBet: g.currentBet,
     toAct: g.toAct,
     button: g.button,
@@ -366,9 +417,9 @@ export function viewFor(g, id) {
     seats: g.seats.map((p, i) => {
       if (!p) return null;
       const visible = i === mySeat || (g.street === 'showdown' && p.shown);
-      const { id: playerId, name, bot, avatar, chips, bet, inHand, folded, allIn, away, leaving, lastAction, rebuys, shown, mucked, ready } = p;
+      const { id: playerId, name, bot, avatar, chips, bet, inHand, folded, allIn, away, leaving, lastAction, rebuys, shown, mucked, ready, totalBet } = p;
       return {
-        id: playerId, name, bot, avatar, chips, bet, inHand, folded, allIn, away, leaving, lastAction, rebuys, shown, mucked, ready,
+        id: playerId, name, bot, avatar, chips, bet, inHand, folded, allIn, away, leaving, lastAction, rebuys, shown, mucked, ready, paid: isPlaying(g) ? totalBet : paidLast(g, playerId),
         cards: visible ? p.cards : null, cardCount: p.cards.length,
       };
     }),

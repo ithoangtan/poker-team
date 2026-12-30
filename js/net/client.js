@@ -25,6 +25,9 @@ export class RelayGuest {
       if (this.wantsSeat && !this.seated) this.join();
     } else if (outer.k === 'who') {
       this.knock();
+    } else if (outer.k === 'history' && this.key) {
+      const list = await open(this.key, outer.d);
+      if (Array.isArray(list)) this.onHistory?.(list);
     } else if (outer.k === 'full' && this.key && (await open(this.key, outer.d))?.full && !this.seated) {
       this.wantsSeat = false;
       this.onFull();
@@ -119,7 +122,8 @@ export class NearGuest {
         const message = JSON.parse(data);
         this.heardAt = Date.now();
         resolve();
-        if (message.full) this.onFull();
+        if (message.history) this.onHistory?.(message.history);
+        else if (message.full) this.onFull();
         else this.onView(message.view);
       };
       this.send({ t: 'join', token: this.token, name: this.name, avatar: this.avatar });

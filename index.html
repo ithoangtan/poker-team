@@ -51,7 +51,7 @@
   <header class="bar">
     <button class="btn small" id="leaveBtn" aria-label="Rời bàn">Rời<span class="long"> bàn</span></button>
     <button class="btn small code" id="shareBtn"></button>
-    <span class="info" id="blindInfo"></span>
+    <button class="btn small history" id="historyBtn" hidden><b>Lịch sử</b><span class="info" id="blindInfo"></span></button>
     <span class="spacer"></span>
     <button class="btn small icon" id="soundBtn" aria-label="Âm thanh"></button>
     <button class="btn small" id="coachBtn" aria-pressed="true" aria-label="Chỉ cách chơi"><span class="long">Chỉ cách chơi</span><span class="short">Gợi ý</span></button>
@@ -73,6 +73,7 @@
 </main>
 
 <dialog id="guide" class="dialog"><div id="guideBody"></div></dialog>
+<dialog id="history" class="dialog"><div id="historyBody"></div></dialog>
 <dialog id="near" class="dialog near"><div id="nearBody"></div></dialog>
 <dialog id="ask" class="dialog small"><p id="askText"></p><div class="ask-row"><button class="btn" id="askNo">Ở lại</button><button class="btn primary" id="askYes">Đồng ý</button></div></dialog>
 <div id="toast" class="toast" role="status"></div>

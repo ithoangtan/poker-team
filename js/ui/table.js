@@ -98,6 +98,7 @@ function seatHtml(view, p, i, handlers) {
   const cards = visible ? (p.cards ?? new Array(p.cardCount).fill(null)).map((c) => cardHtml(c, best?.has(c) ? 'best' : '')).join('') : '';
   const trouble = troubleOf(p);
   const [tag, tagTone] = ended && !trouble ? endTag(view, p, mine) : ['', ''];
+  const paid = !ended && p.inHand && p.paid ? `Đã bỏ ${money(p.paid)}` : '';
   const badge = trouble || (ended ? '' : p.lastAction);
   const tone = /Bỏ|vắng|rời|mạng/.test(badge) ? 'mute' : /Tố|Cược|Tất/.test(badge) ? 'hot' : '';
   const out = p.chips === 0 && !p.inHand;
@@ -105,6 +106,7 @@ function seatHtml(view, p, i, handlers) {
     <div class="hand">${cards}</div>
     <div class="who"><span class="ring"></span><span class="face">${AVATARS[p.avatar % AVATARS.length]}</span></div>
     <div class="plate"><b>${mine ? 'Bạn' : escapeHtml(p.name)}</b><span>${out ? 'Hết chip' : p.allIn && p.chips === 0 ? 'Tất tay' : money(p.chips)}</span>
+      ${paid ? `<em class="paid ${paid.length > 12 ? 'tight' : ''}">${paid}</em>` : ''}
       ${tag ? `<em class="${tagTone} ${tag.length > 12 ? 'tight' : ''}">${escapeHtml(tag)}</em>` : ''}
       ${view.button === i && view.handNo ? '<i class="dealer" title="Nút chia bài">D</i>' : ''}
       ${ended && p.ready && !p.bot ? '<i class="ready" title="Đã sẵn sàng ván mới">✓</i>' : ''}</div>

@@ -170,7 +170,10 @@ export class Host {
       this.nextHandAt = 0;
     }
     if (changed) this.changed();
-    else if (now - this.lastSent > 4000) this.broadcast();
+    else if (now - this.lastSent > 4000 || (this.echoAt && now >= this.echoAt)) {
+      this.echoAt = 0;
+      this.broadcast();
+    }
   }
 
   armTurn() {
@@ -182,6 +185,7 @@ export class Host {
   }
 
   changed() {
+    this.echoAt = this.now() + 1100;
     if (G.isPlaying(this.game) && this.knownTurn !== this.game.turnNo) this.armTurn();
     this.onSave({
       game: this.game, settings: this.settings, running: this.running,

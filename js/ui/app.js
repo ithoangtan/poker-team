@@ -4,7 +4,8 @@ import { connectRelay } from '../net/relay.js';
 import { Host, NearHost, RelayHost } from '../net/host.js';
 import { NearGuest, RelayGuest } from '../net/client.js';
 import { closeNear, openInvite, openJoin, openNearMenu, prepareNear } from './near.js';
-import { $, AVATARS, confirmBox, escapeHtml, money, sound, toast } from './parts.js';
+import { $, AVATARS, confirmBox, escapeHtml, money, toast } from './parts.js';
+import { sound, soundsBetween } from './sound.js';
 import { openGuide } from './guide.js';
 import { analyse, coachHtml } from './coach-panel.js';
 import { drawMotif, renderTable, resetTable, updateTurnClock } from './table.js';
@@ -212,10 +213,9 @@ function showView(view) {
   $('blindInfo').innerHTML = view.handNo ? `<span>Ván ${view.handNo} ·</span> <span><span class="long">Mù </span>${money(view.bigBlind / 2)}/${money(view.bigBlind)}</span>` : '';
   const myTurn = Boolean(view.legal);
   if (myTurn && before?.turnNo !== view.turnNo) {
-    sound.play('turn');
     navigator.vibrate?.(60);
   }
-  if (view.street === 'showdown' && before?.street !== 'showdown' && view.result?.gains[view.seats[view.mySeat]?.id]) sound.play('win');
+  for (const [name, delay] of soundsBetween(before, view)) sound.play(name, delay);
   document.title = myTurn ? 'Tới lượt bạn! · Poker Team' : 'Poker Team';
 }
 
@@ -234,9 +234,20 @@ function renderCoach() {
 function comeBack(away) {
   if (!session.mode) return;
   keepScreenOn();
+  sound.unlock();
   if (away > 8000) session.relay?.wake();
   if (session.link) session.link.lastBeat = 0;
   beat();
+}
+
+let lastHurry = '';
+function tickWhenHurried(view) {
+  if (!view?.legal || !view.timeLeft) return;
+  const seconds = Math.ceil((view.timeLeft - (Date.now() - session.viewAt)) / 1000);
+  const mark = `${view.turnNo}:${seconds}`;
+  if (seconds < 1 || seconds > 5 || mark === lastHurry) return;
+  lastHurry = mark;
+  sound.play('hurry');
 }
 
 function noticeText(waited) {
@@ -254,6 +265,7 @@ function beat() {
   session.link?.tick();
   const { view } = session;
   if (view?.timeLeft) updateTurnClock(view, view.timeLeft - (Date.now() - session.viewAt));
+  tickWhenHurried(view);
   const notice = noticeText(Date.now() - session.startedAt);
   $('rescanBtn').hidden = !(session.mode === 'near-guest' && session.link?.lost);
   $('notice').hidden = !notice;
@@ -362,7 +374,10 @@ function setup() {
     localStorage.setItem('poker.coach', coachOn ? 'on' : 'off');
     renderCoach();
   };
-  const drawSound = () => { $('soundBtn').textContent = sound.on ? '🔊' : '🔇'; };
+  const drawSound = () => {
+    $('soundBtn').textContent = sound.on ? '🔊' : '🔇';
+    $('soundBtn').setAttribute('aria-label', sound.on ? 'Tắt âm thanh' : 'Bật âm thanh');
+  };
   $('soundBtn').onclick = () => { sound.toggle(); drawSound(); };
   drawSound();
   document.querySelectorAll('[data-guide]').forEach((b) => {
@@ -388,7 +403,7 @@ function setup() {
     else comeBack(Date.now() - hiddenAt);
   });
   addEventListener('online', () => comeBack(Infinity));
-  addEventListener('pointerdown', () => { sound.unlock(); keepScreenOn(); }, { passive: true });
+  for (const gesture of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(gesture, () => { sound.unlock(); keepScreenOn(); }, { passive: true, capture: true });
   prepareNear();
   hintInAppBrowser();
   route();

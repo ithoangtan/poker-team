@@ -1,10 +1,9 @@
-import { cardHtml, chipStack, escapeHtml, money, AVATARS, $, sound } from './parts.js';
+import { cardHtml, chipStack, escapeHtml, money, AVATARS, $ } from './parts.js';
 import { shortResult } from './coach-panel.js';
 
 const seatNodes = new Map();
 let shownHand = -1;
 let shownBoard = [];
-let previous = null;
 
 export function drawMotif() {
   const star = Array.from({ length: 28 }, (_, i) => {
@@ -124,7 +123,6 @@ export function renderTable(view, handlers) {
     if (betHtml !== node.betHtml) {
       node.bet.innerHTML = betHtml;
       node.betHtml = betHtml;
-      if (betHtml && previous) sound.play('chip');
     }
     node.bet.className = 'bet';
     [node.bet.style.left, node.bet.style.top] = place.bet.map((n) => `${n}px`);
@@ -134,7 +132,6 @@ export function renderTable(view, handlers) {
   $('banner').innerHTML = bannerText(view);
   $('banner').classList.toggle('on', Boolean($('banner').innerHTML));
   shownHand = view.handNo;
-  previous = view;
 }
 
 function bannerText(view) {
@@ -153,7 +150,6 @@ function renderBoard(view, newHand) {
   }
   view.board.slice(shownBoard.length).forEach((card, i) => {
     board.insertAdjacentHTML('beforeend', `<span class="flip" style="--d:${i * 0.35}s"><span class="inner">${cardHtml(card)}${cardHtml(null)}</span></span>`);
-    if (previous) setTimeout(() => sound.play('card'), i * 350);
   });
   shownBoard = [...view.board];
   const winners = view.result?.pots[0]?.winners ?? [];
@@ -178,5 +174,4 @@ export function resetTable() {
   $('board').innerHTML = '';
   shownBoard = [];
   shownHand = -1;
-  previous = null;
 }

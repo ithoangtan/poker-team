@@ -38,39 +38,3 @@ export function confirmBox(text, yes = 'Đồng ý', no = 'Ở lại') {
     box.showModal();
   });
 }
-
-let audio = null;
-export const sound = {
-  on: localStorage.getItem('poker.sound') !== 'off',
-  toggle() {
-    this.on = !this.on;
-    localStorage.setItem('poker.sound', this.on ? 'on' : 'off');
-  },
-  unlock() {
-    if (!this.on) return;
-    try {
-      audio ??= new AudioContext();
-      if (audio.state !== 'running') audio.resume();
-    } catch { this.on = false; }
-  },
-  play(kind) {
-    if (!this.on) return;
-    try {
-      audio ??= new AudioContext();
-      if (audio.state !== 'running') return void audio.resume();
-      const notes = { turn: [660, 880], chip: [1400], card: [320], win: [523, 659, 784, 1047] }[kind];
-      notes.forEach((frequency, i) => {
-        const at = audio.currentTime + i * 0.09;
-        const wave = audio.createOscillator();
-        const gain = audio.createGain();
-        wave.type = kind === 'card' ? 'triangle' : 'sine';
-        wave.frequency.value = frequency;
-        gain.gain.setValueAtTime(0.09, at);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
-        wave.connect(gain).connect(audio.destination);
-        wave.start(at);
-        wave.stop(at + 0.18);
-      });
-    } catch { this.on = false; }
-  },
-};

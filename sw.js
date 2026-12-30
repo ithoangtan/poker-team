@@ -1,4 +1,4 @@
-const CACHE = 'poker-88f10a564291';
+const CACHE = 'poker-265fb58582ad';
 const FILES = [
   "./",
   "app.webmanifest",
@@ -24,6 +24,7 @@ const FILES = [
   "js/ui/near.js",
   "js/ui/parts.js",
   "js/ui/scan.js",
+  "js/ui/sound.js",
   "js/ui/table.js",
   "vendor/fonts/be-vietnam-pro-latin-400-normal.woff2",
   "vendor/fonts/be-vietnam-pro-latin-600-normal.woff2",

@@ -91,6 +91,13 @@ export function openGuide(currentCategory = -1) {
     <p class="hint">Trùng loại thì so số lớn hơn, rồi so lá lẻ. Chất ♠ ♥ ♦ ♣ ngang nhau. A lớn nhất, cũng dùng được trong sảnh A 2 3 4 5.</p>
     <h3>Từ hay gặp</h3>
     <dl class="terms">${TERMS.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+    <h3>Chơi khi không có internet</h3>
+    <ol class="steps">
+      <li>Một người bật hotspot, cả nhóm nối vào. Hoặc dùng chung một Wi-Fi.</li>
+      <li>Mỗi máy đã mở trang này ít nhất một lần lúc còn internet.</li>
+      <li>Một người chọn "Chơi không cần internet" rồi "Mở bàn". Người khác chọn "Vào bàn của bạn tôi" và quét mã QR của chủ bàn.</li>
+      <li>Chủ bàn quét lại mã trên máy người vào. Làm lần lượt từng người.</li>
+    </ol>
     <h3>Mẹo cho người mới</h3>
     <ul class="tips">
       <li>Bỏ bài nhiều là bình thường. Hai lá thấp, khác chất thì nên bỏ.</li>

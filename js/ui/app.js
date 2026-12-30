@@ -1,8 +1,9 @@
 import { categoryOf, scoreHand } from '../engine/cards.js';
 import { loadIdentity, randomCode, roomSecrets } from '../net/crypto.js';
 import { connectRelay } from '../net/relay.js';
-import { Host } from '../net/host.js';
-import { Client } from '../net/client.js';
+import { Host, NearHost, RelayHost } from '../net/host.js';
+import { NearGuest, RelayGuest } from '../net/client.js';
+import { closeNear, openInvite, openJoin, openNearMenu, prepareNear } from './near.js';
 import { $, AVATARS, confirmBox, escapeHtml, money, sound, toast } from './parts.js';
 import { openGuide } from './guide.js';
 import { analyse, coachHtml } from './coach-panel.js';
@@ -12,11 +13,11 @@ import { renderActions, resetActions } from './actions.js';
 const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 const profile = { name: '', avatar: Math.floor(Math.random() * 8), ...read('poker.profile') };
-const session = { mode: null, code: '', host: null, client: null, relay: null, view: null, viewAt: 0, stopTimer: null, release: null, links: 0, startedAt: 0 };
+const session = { mode: null, code: '', host: null, link: null, view: null, viewAt: 0, stopTimer: null, release: null, links: 0, startedAt: 0 };
 let coachOn = localStorage.getItem('poker.coach') !== 'off';
 
 const codeFromHash = () => location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-const hostKey = (code) => `poker.host.${code}`;
+const hostKey = (code) => `poker.table.${code}`;
 const linkFor = (code) => `${location.origin}${location.pathname}#${code}`;
 
 function steadyTimer(callback, ms) {
@@ -40,6 +41,15 @@ async function claimHosting(code) {
       return new Promise((release) => { session.release = release; });
     });
   });
+}
+
+function nearToken() {
+  let token = localStorage.getItem('poker.token');
+  if (!token) {
+    token = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('poker.token', token);
+  }
+  return token;
 }
 
 function saveProfile() {
@@ -73,55 +83,92 @@ function enterRoom(mode, code) {
   resetActions();
   $('coach').innerHTML = '';
   $('actions').innerHTML = '<p class="status">Đang kết nối tới bàn…</p>';
-  $('shareBtn').hidden = mode === 'solo';
-  $('shareBtn').textContent = `Mời: ${code}`;
+  $('shareBtn').hidden = mode === 'solo' || mode === 'near-guest';
+  $('shareBtn').textContent = code ? `Mời: ${code}` : 'Mời bằng mã QR';
   session.stopTimer = steadyTimer(beat, 250);
   keepScreenOn();
 }
 
+const isNear = () => session.mode === 'near-host' || session.mode === 'near-guest';
+
+function startSolo() {
+  enterRoom('solo', '');
+  session.host = new Host({ myId: 'solo', settings: { ...readSettings(), turnSeconds: 600 }, onView: showView });
+  session.host.sitDown(profile);
+  for (let i = 0; i < 3; i++) send({ t: 'bot' });
+  send({ t: 'start' });
+}
+
 function openRelay() {
-  session.relay = connectRelay(window.mqtt, { onStatus: (n) => {
-    if (n > session.links && session.client) session.client.lastBeat = 0;
-    session.links = n;
-  } });
+  session.relay = connectRelay(window.mqtt, {
+    onStatus: (n) => {
+      if (n > session.links && session.mode === 'online-guest' && session.link) session.link.lastBeat = 0;
+      session.links = n;
+    },
+  });
   return session.relay;
 }
 
-async function startHosting(code, saved, settings) {
+async function hostOnline(code, saved = null) {
   if (!await claimHosting(code)) {
-    toast('Bàn này đang mở ở một tab khác của bạn.');
     history.replaceState(null, '', location.pathname);
     showLobby();
+    toast('Bàn này đang mở ở một tab khác của bạn.');
     return;
   }
-  const identity = await loadIdentity(localStorage);
-  const secrets = await roomSecrets(code);
-  enterRoom('host', code);
+  const [identity, secrets] = await Promise.all([loadIdentity(localStorage), roomSecrets(code)]);
+  enterRoom('online-host', code);
   if (codeFromHash() !== code) history.replaceState(null, '', `#${code}`);
-  session.host = new Host({
-    identity, secrets, relay: openRelay(), settings, saved, onView: showView,
+  session.host = new RelayHost({
+    identity, secrets, relay: openRelay(), settings: readSettings(), saved: saved?.table, pubs: saved?.pubs, onView: showView,
     onSave: (state) => write(hostKey(code), { ...state, at: Date.now() }),
   });
-  session.host.sitDown(profile.name, profile.avatar);
+  session.host.sitDown(profile);
 }
 
-async function startSolo() {
-  const identity = await loadIdentity(localStorage);
-  enterRoom('solo', '');
-  session.host = new Host({ identity, secrets: { base: '' }, settings: { ...readSettings(), turnSeconds: 600 }, onView: showView });
-  session.host.sitDown(profile.name, profile.avatar);
-  for (let i = 0; i < 3; i++) session.host.addBot();
-  session.host.start();
+async function joinOnline(code) {
+  sessionStorage.setItem('poker.joined', code);
+  const [identity, secrets] = await Promise.all([loadIdentity(localStorage), roomSecrets(code)]);
+  enterRoom('online-guest', code);
+  session.link = new RelayGuest({ identity, secrets, relay: openRelay(), ...profile, onView: showView, onFull: tableFull });
 }
 
-async function joinRoom(code) {
-  const identity = await loadIdentity(localStorage);
-  const secrets = await roomSecrets(code);
-  enterRoom('client', code);
-  session.client = new Client({
-    identity, secrets, relay: openRelay(), name: profile.name, avatar: profile.avatar, onView: showView,
-    onFull: () => { $('actions').innerHTML = '<p class="status">Bàn đã đủ 8 người. Nhờ chủ bàn mở bàn khác nhé.</p>'; },
+function openRoom(code) {
+  const saved = read(hostKey(code));
+  if (saved) hostOnline(code, saved);
+  else joinOnline(code);
+}
+
+function hostNear(saved = null) {
+  enterRoom('near-host', '');
+  sessionStorage.setItem('poker.near', 'host');
+  session.host = new NearHost({
+    myId: 'near-host', saved: saved?.table, settings: readSettings(), onView: showView,
+    onSave: (state) => write('poker.near', { ...state, at: Date.now() }),
   });
+  session.host.sitDown(profile);
+  if (!saved) openInvite(session.host);
+}
+
+function joinNear() {
+  session.link?.peer?.close();
+  const guest = new NearGuest({ token: nearToken(), ...profile, onView: (view) => { if (session.link === guest) showView(view); }, onFull: tableFull });
+  openJoin(guest, () => {});
+  guest.enter = () => {
+    if (session.mode !== 'near-guest') enterRoom('near-guest', '');
+    session.link = guest;
+  };
+  const { answer } = guest;
+  guest.answer = async (text) => {
+    const code = await answer.call(guest, text);
+    if (code) guest.joined.then(guest.enter);
+    return code;
+  };
+}
+
+function tableFull() {
+  leaveRoom();
+  toast('Bàn đã đủ 8 người. Nhờ chủ bàn mở bàn khác nhé.');
 }
 
 function readSettings() {
@@ -131,21 +178,21 @@ function readSettings() {
 
 function send(message) {
   if (session.host) session.host.local(message);
-  else session.client?.send(message);
+  else session.link?.send(message);
 }
 
 function showView(view) {
   const before = session.view;
   session.view = view;
   session.viewAt = Date.now();
-  if (session.mode === 'client' && before?.mySeat >= 0 && view.mySeat < 0) {
+  if (session.link && before?.mySeat >= 0 && view.mySeat < 0) {
     leaveRoom();
     toast('Bạn đã rời khỏi bàn.');
     return;
   }
-  const isHost = Boolean(session.host);
-  renderTable(view, { canKick: (p) => isHost && p.id !== view.hostId && (!view.running || Boolean(view.champion) || !p.online || p.away) });
-  renderActions(view, { isHost, send, host: session.host, share });
+  const isHost = view.mySeat >= 0 && view.seats[view.mySeat].id === view.ownerId;
+  renderTable(view, { canKick: (p) => isHost && p.id !== view.ownerId && (!view.running || Boolean(view.champion) || !p.online || p.away) });
+  renderActions(view, { isHost, send, share });
   renderCoach();
   $('blindInfo').textContent = view.handNo ? `Ván ${view.handNo} · Mù ${money(view.bigBlind / 2)}/${money(view.bigBlind)}` : '';
   const myTurn = Boolean(view.legal);
@@ -169,21 +216,29 @@ function renderCoach() {
   }
 }
 
+function noticeText(waited) {
+  const { mode, view, link, links } = session;
+  if (mode === 'near-guest' && link?.lost) return 'Mất kết nối với chủ bàn. Chỗ ngồi vẫn giữ, bấm "Quét lại" để vào tiếp.';
+  if (!mode?.startsWith('online')) return '';
+  if (!links && waited > 5000) return 'Mất kết nối mạng, đang tự nối lại…';
+  if (mode === 'online-guest' && !view && waited > 9000) return 'Chưa thấy chủ bàn. Kiểm tra lại mã, hoặc nhờ chủ bàn mở lại trang.';
+  if (mode === 'online-guest' && link?.lost) return 'Máy chủ bàn đang mất liên lạc. Ván sẽ chơi tiếp khi chủ bàn mở lại trang.';
+  return '';
+}
+
 function beat() {
   session.host?.tick();
-  session.client?.tick();
+  session.link?.tick();
   const { view } = session;
   if (view?.timeLeft) updateTurnClock(view, view.timeLeft - (Date.now() - session.viewAt));
-  const waited = Date.now() - session.startedAt;
-  let notice = '';
-  if (session.mode !== 'solo' && !session.links && waited > 5000) notice = 'Mất kết nối mạng, đang tự nối lại…';
-  else if (session.mode === 'client' && !view && waited > 9000) notice = 'Chưa thấy chủ bàn. Kiểm tra lại mã, hoặc nhờ chủ bàn mở lại trang.';
-  else if (session.mode === 'client' && view && session.client.silentFor() > 12000) notice = 'Máy chủ bàn đang mất liên lạc. Ván sẽ chơi tiếp khi chủ bàn mở lại trang.';
+  const notice = noticeText(Date.now() - session.startedAt);
+  $('rescanBtn').hidden = !(session.mode === 'near-guest' && session.link?.lost);
   $('notice').hidden = !notice;
   if ($('notice').textContent !== notice) $('notice').textContent = notice;
 }
 
 async function share() {
+  if (session.mode === 'near-host') { openInvite(session.host); return; }
   const url = linkFor(session.code);
   const touch = matchMedia('(pointer: coarse)').matches;
   if (touch && navigator.share) {
@@ -197,23 +252,26 @@ async function share() {
   }
 }
 
-function leaveRoom() {
+function leaveRoom({ keepSaved = false } = {}) {
   session.stopTimer?.();
   session.release?.();
-  const { relay } = session;
-  setTimeout(() => relay?.close(), 700);
-  Object.assign(session, { mode: null, host: null, client: null, relay: null, view: null, release: null, stopTimer: null, links: 0 });
+  closeNear();
+  if (session.host && !keepSaved) localStorage.removeItem(session.mode === 'near-host' ? 'poker.near' : hostKey(session.code));
+  session.link?.leave();
+  session.host?.close();
+  Object.assign(session, { mode: null, code: '', host: null, link: null, relay: null, view: null, stopTimer: null, release: null, links: 0 });
+  sessionStorage.removeItem('poker.joined');
+  sessionStorage.removeItem('poker.near');
   document.title = 'Poker Team';
   history.replaceState(null, '', location.pathname);
   showLobby();
 }
 
 async function askLeave() {
-  const text = { host: 'Bạn là chủ bàn. Bạn rời thì bàn đóng, mọi người không chơi tiếp được.', client: 'Rời bàn thì bạn bỏ ván đang chơi và mất chỗ ngồi.', solo: 'Thoát ván tập này?' }[session.mode];
-  if (!await confirmBox(text, 'Rời bàn')) return;
-  if (session.mode === 'host') localStorage.removeItem(hostKey(session.code));
-  if (session.mode === 'client') await session.client.send({ t: 'leave' });
-  leaveRoom();
+  const text = session.mode === 'solo' ? 'Thoát ván tập này?'
+    : session.host ? 'Bạn là chủ bàn. Bạn rời thì bàn đóng, mọi người không chơi tiếp được.'
+      : 'Rời bàn thì bạn bỏ ván đang chơi và mất chỗ ngồi.';
+  if (await confirmBox(text, 'Rời bàn')) leaveRoom();
 }
 
 let wakeLock = null;
@@ -224,23 +282,27 @@ async function keepScreenOn() {
 function route() {
   const code = codeFromHash();
   if (session.mode && code === session.code) return;
-  if (session.mode) leaveRoomSilently();
-  const saved = code && read(hostKey(code));
-  if (saved && profile.name) startHosting(code, saved);
-  else if (code && profile.name && sessionStorage.getItem('poker.joined') === code) joinRoom(code);
+  if (session.mode) {
+    leaveRoom({ keepSaved: true });
+    history.replaceState(null, '', code ? `#${code}` : location.pathname);
+  }
+  const known = code && profile.name && (read(hostKey(code)) || sessionStorage.getItem('poker.joined') === code);
+  if (known) openRoom(code);
+  else if (!code && profile.name && sessionStorage.getItem('poker.near') === 'host' && read('poker.near')) hostNear(read('poker.near'));
   else showLobby();
 }
 
-function leaveRoomSilently() {
-  const { hash } = location;
-  leaveRoom();
-  history.replaceState(null, '', location.pathname + hash);
+async function keepOfflineCopy() {
+  if (!navigator.serviceWorker || !window.isSecureContext) return;
+  const hadCopy = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCopy && !session.mode && !$('near').open) location.reload(); });
+  try { await navigator.serviceWorker.register('sw.js'); } catch { return; }
 }
 
 function setup() {
   for (let i = localStorage.length - 1; i >= 0; i--) {
     const key = localStorage.key(i);
-    if (key.startsWith('poker.host.') && Date.now() - (read(key)?.at ?? 0) > 2 * 864e5) localStorage.removeItem(key);
+    if (/^poker\.(host|table)\./.test(key) && Date.now() - (read(key)?.at ?? 0) > 2 * 864e5) localStorage.removeItem(key);
   }
   drawMotif();
   $('avatars').innerHTML = AVATARS.slice(0, 8).map((a, i) => `<button type="button" role="radio" aria-checked="${i === profile.avatar}" data-avatar="${i}" aria-label="Hình ${i + 1}">${a}</button>`).join('');
@@ -254,15 +316,12 @@ function setup() {
     event.preventDefault();
     if (!saveProfile()) return;
     const code = codeFromHash();
-    if (code) {
-      sessionStorage.setItem('poker.joined', code);
-      const saved = read(hostKey(code));
-      if (saved) startHosting(code, saved); else joinRoom(code);
-    } else {
-      startHosting(randomCode(), null, readSettings());
-    }
+    if (code) openRoom(code);
+    else hostOnline(randomCode());
   };
   $('soloBtn').onclick = () => saveProfile() && startSolo();
+  $('nearBtn').onclick = () => saveProfile() && openNearMenu({ onHost: () => { closeNear(); hostNear(); }, onJoin: joinNear });
+  $('rescanBtn').onclick = joinNear;
   $('codeBtn').onclick = () => {
     const code = $('codeInput').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length !== 8) { toast('Mã bàn có 8 ký tự.'); return; }
@@ -290,15 +349,17 @@ function setup() {
   $('guide').onclick = (event) => { if (event.target === $('guide')) $('guide').close(); };
   $('seats').onclick = async (event) => {
     const id = event.target.closest('[data-kick]')?.dataset.kick;
-    if (!id || !session.host) return;
+    if (!id) return;
     const name = session.view.seats.find((p) => p?.id === id)?.name;
-    if (await confirmBox(`Mời ${name} ra khỏi bàn?`, 'Mời ra', 'Thôi')) session.host.kick(id);
+    if (await confirmBox(`Mời ${name} ra khỏi bàn?`, 'Mời ra', 'Thôi')) send({ t: 'kick', id });
   };
   addEventListener('hashchange', route);
+  addEventListener('beforeunload', (event) => { if (session.mode?.endsWith('-host') && session.view?.running) event.preventDefault(); });
   addEventListener('resize', () => session.view && showView(session.view));
-  addEventListener('beforeunload', (event) => { if (session.mode === 'host' && session.view?.running) event.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && session.mode) keepScreenOn(); });
+  prepareNear();
   route();
+  keepOfflineCopy();
 }
 
 setup();

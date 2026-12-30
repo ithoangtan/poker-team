@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="log"></pre><script type="module">
+import { makeOffer, makeAnswer, readSignal } from '/js/net/rtc.js';
+const q = new URLSearchParams(location.search); const room = q.get('room'); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const put = (k, v) => fetch(`/kv/${room}-${k}`, { method: 'POST', body: v }); const get = async (k) => { for (;;) { const r = await fetch(`/kv/${room}-${k}`); if (r.ok) return r.text(); await wait(300); } };
+const say = (x) => { log.textContent += x + '\n'; put(`log-${q.get('role')}`, log.textContent); };
+addEventListener('unhandledrejection', (e) => say('LỖI ' + e.reason));
+if (q.get('cam')) window.cam = await navigator.mediaDevices.getUserMedia({ video: true });
+if (q.get('role') === 'host') { const o = await makeOffer(); say(o.code); o.peer.onconnectionstatechange = () => say(o.peer.connectionState); await put('o', o.code); const a = readSignal(await get('a')); await wait(Number(q.get('delay') ?? 0)); say('nhận answer'); await o.accept(a); const t = Date.now(); o.channel.onopen = () => { say('MỞ sau ' + (Date.now() - t)); o.channel.send('chào'); }; o.channel.onmessage = (e) => say('nhận ' + e.data); }
+else { const a = await makeAnswer(readSignal(await get('o'))); say(a.code); a.peer.onconnectionstatechange = () => say(a.peer.connectionState); await put('a', a.code); const c = await a.channel; c.onmessage = (e) => { say('nhận ' + e.data); c.send('vâng ' + navigator.userAgent.match(/Safari|Chrome/g)); }; }
+</script>

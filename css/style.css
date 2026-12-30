@@ -183,6 +183,16 @@ input[type='range'] { flex: 1; min-width: 40px; height: 38px; accent-color: var(
 .g-win { margin-left: auto; font-weight: 800; font-size: 17px; color: #ffe08e; }
 .card.slot { background: #0002; border: 1.5px dashed #ffffff55; box-shadow: none; }
 .g-moves .act { flex: 0 0 106px; min-height: 42px; display: grid; place-items: center; font-weight: 700; }
+.near { width: min(460px, calc(100% - 20px)); }
+.near-step { color: var(--gold); font-weight: 700; }
+.qr { background: #fff; border-radius: 16px; padding: 4px; margin: 14px auto; width: min(340px, 100%); } .qr svg { display: block; width: 100%; height: auto; }
+.near-video { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; background: #000; margin: 14px 0; border: 3px solid var(--gold); }
+.near-buttons { display: grid; gap: 10px; margin-top: 14px; } .near-buttons .btn { white-space: normal; }
+.near-prep { padding-left: 20px; display: grid; gap: 8px; } .near-ready { color: #a9e6d6; font-size: 14px; }
+.near-error { color: #ffb39f; font-weight: 600; margin-top: 8px; } .near-error:empty { display: none; }
+.near-text { margin-top: 8px; font-size: 14px; } .near-text summary { cursor: pointer; color: var(--soft); min-height: 32px; }
+.near-text textarea { width: 100%; background: #1c1012; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font: 13px/1.4 ui-monospace, monospace; margin: 4px 0 6px; }
+.rescan { margin: 4px 10px; }
 .toast { position: fixed; left: 50%; top: 64px; transform: translate(-50%, -20px); background: var(--paper); color: #2a1717; padding: 10px 18px; border-radius: 12px; font-weight: 600; opacity: 0; pointer-events: none; transition: .25s; z-index: 200; max-width: 90vw; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 

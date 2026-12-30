@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Host } from '../js/net/host.js';
-import { Client } from '../js/net/client.js';
+import { RelayHost } from '../js/net/host.js';
+import { RelayGuest } from '../js/net/client.js';
 import { memoryRelayHub } from '../js/net/relay.js';
 import { loadIdentity, roomSecrets, open } from '../js/net/crypto.js';
 
@@ -26,16 +26,16 @@ async function setup(n, hub, extra = {}) {
   const secrets = await roomSecrets('TESTROOM');
   const state = { saved: null, hostView: null, views: [] };
   const hostIdentity = await loadIdentity(memory());
-  const make = (saved) => new Host({
-    identity: hostIdentity, publishGap: 0, secrets, relay: hub(), saved, now, settings: { startChips: 500, bigBlind: 20, growEvery: 3, turnSeconds: 45 },
+  const make = (saved) => new RelayHost({
+    identity: hostIdentity, publishGap: 0, secrets, relay: hub(), saved: saved?.table, pubs: saved?.pubs, now, settings: { startChips: 500, bigBlind: 20, growEvery: 3, turnSeconds: 45 },
     onView: (v) => { state.hostView = v; }, onSave: (s) => { state.saved = JSON.parse(JSON.stringify(s)); }, ...extra,
   });
   state.host = make(null);
-  state.host.sitDown('Chủ', 0);
-  state.clients = await Promise.all(Array.from({ length: n }, async (_, i) => new Client({
+  state.host.sitDown({ name: 'Chủ', avatar: 0 });
+  state.clients = await Promise.all(Array.from({ length: n }, async (_, i) => new RelayGuest({
     identity: await loadIdentity(memory()), secrets, relay: hub(), name: `Bạn ${i}`, avatar: i, now, onView: (v) => { state.views[i] = v; },
   })));
-  state.reloadHost = () => { state.host.relay.subscribe = () => {}; state.host.receive = async () => {}; state.host.toPlayer = () => {}; state.host = make(state.saved); };
+  state.reloadHost = () => { state.host.relay.subscribe = () => {}; state.host.receive = async () => {}; state.host.publishViews = async () => {}; state.host.toPlayer = () => {}; state.host = make(state.saved); };
   state.timer = setInterval(() => {
     state.host.tick();
     state.clients.forEach((c) => c.tick());
@@ -48,7 +48,7 @@ for (const [label, options] of [['mạng êm', {}], ['mạng trễ, mất 15% g�
     const s = await setup(3, memoryRelayHub(options));
     try {
       await until(() => s.hostView?.seats.filter(Boolean).length === 4, 'đủ người');
-      s.host.start();
+      s.host.local({ t: 'start' });
       const played = new Set();
       const play = setInterval(() => {
         if (s.hostView.legal && !played.has(s.hostView.turnNo)) { played.add(s.hostView.turnNo); autoPlay(s.hostView, (m) => s.host.local(m)); }
@@ -77,11 +77,11 @@ test('người mất mạng bị xử lý hết giờ, ván vẫn đi tiếp', a
   const s = await setup(2, memoryRelayHub());
   try {
     await until(() => s.hostView?.seats.filter(Boolean).length === 3, 'đủ người');
-    s.host.start();
+    s.host.local({ t: 'start' });
     s.clients[1].tick = () => {};
     s.clients[1].send = async () => {};
     const play = setInterval(() => {
-      if (s.hostView.legal) s.host.local({ t: 'act', action: s.hostView.legal.canCheck ? { type: 'check' } : { type: 'call' } });
+      if (s.hostView.legal) s.host.local({ t: 'act', turn: s.hostView.turnNo, action: s.hostView.legal.canCheck ? { type: 'check' } : { type: 'call' } });
       if (s.views[0]) autoPlay({ ...s.views[0], legal: s.views[0].legal && { ...s.views[0].legal, canRaise: false } }, (m) => s.clients[0].send(m));
     }, 10);
     await until(() => s.hostView.handNo >= 4, 'chơi tới ván 4');
@@ -99,7 +99,7 @@ test('người cùng bàn không giải mã được bài của người khác',
   const s = await setup(2, spy);
   try {
     await until(() => s.hostView?.seats.filter(Boolean).length === 3, 'đủ người');
-    s.host.start();
+    s.host.local({ t: 'start' });
     await until(() => s.views[0]?.street === 'preflop', 'chia bài');
     const spyClient = s.clients[1];
     const victim = s.clients[0].identity.id;

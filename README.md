@@ -13,6 +13,10 @@ Bàn poker Texas Hold'em tiếng Việt cho nhóm bạn, 2 tới 8 người, ch�
 
 Một người bấm "Tạo bàn mời team" rồi gửi link. Máy người đó làm nhiệm vụ chia bài nên phải giữ trang mở suốt trận. Tải lại trang thì ván tiếp tục.
 
+## Chơi không cần internet
+
+Cả nhóm chung một Wi-Fi hoặc hotspot, mỗi máy đã mở trang ít nhất một lần khi còn mạng. Chủ bàn chọn "Chơi không cần internet", "Mở bàn"; người khác chọn "Vào bàn của bạn tôi". Hai bên quét mã QR của nhau, sau đó các máy nối thẳng (WebRTC), không qua trạm nào. Mất kết nối thì quét lại, chỗ ngồi vẫn giữ.
+
 ## Cách hoạt động
 
 - Trang tĩnh, không có máy chủ riêng. Các máy nói chuyện qua hai trạm MQTT công cộng (EMQX, HiveMQ), nội dung được mã hoá.
@@ -26,6 +30,7 @@ npm run serve
 npm test
 npm run test:solo
 npm run test:team
+node tests/near.e2e.mjs 4
 ```
 
-Hai lệnh cuối cần Playwright cài toàn cục và Google Chrome. Phiên bản nằm trong `package.json`.
+Ba lệnh cuối cần Playwright cài toàn cục và Google Chrome. Sửa tệp trong `css`, `js`, `img`, `vendor` hoặc `index.html` thì chạy `npm run stamp` trước khi đưa lên, để máy người chơi nhận bản mới. Phiên bản nằm trong `package.json`.

@@ -6,7 +6,7 @@ const EMOTES = ['😂', '🔥', '😭', '👏', '🤔', '😎'];
 
 const emotesHtml = `<div class="emotes" aria-label="Gửi cảm xúc">${EMOTES.map((e) => `<button data-emote="${e}" aria-label="Gửi ${e}">${e}</button>`).join('')}</div>`;
 
-export function renderActions(view, { isHost, send, host, share }) {
+export function renderActions(view, { isHost, send, share }) {
   const me = view.seats[view.mySeat];
   const seated = view.seats.filter(Boolean);
   const waitingStart = !view.running;
@@ -43,9 +43,9 @@ export function renderActions(view, { isHost, send, host, share }) {
   if ($('rebuyBtn')) $('rebuyBtn').textContent = `Nhận lại ${money(view.startChips)} chip`;
   on('rebuyBtn', () => send({ t: 'rebuy' }));
   on('backBtn', () => send({ t: 'back' }));
-  on('againBtn', () => host.restart());
-  on('startBtn', () => host.start());
-  on('botBtn', () => host.addBot());
+  on('againBtn', () => send({ t: 'restart' }));
+  on('startBtn', () => send({ t: 'start' }));
+  on('botBtn', () => send({ t: 'bot' }));
   on('inviteBtn', share);
   root.querySelectorAll('[data-emote]').forEach((b) => { b.onclick = () => send({ t: 'emote', e: b.dataset.emote }); });
 }

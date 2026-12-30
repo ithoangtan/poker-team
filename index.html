@@ -8,6 +8,8 @@
 <meta property="og:title" content="Poker Team: vào bàn chơi cùng mình">
 <meta property="og:description" content="Poker tiếng Việt, chip ảo, chưa biết chơi vẫn vào được vì có chỉ từng nước.">
 <meta name="theme-color" content="#1b0f12">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -36,6 +38,7 @@
         </select></label>
       </details>
       <button class="btn primary wide" id="createBtn" type="submit">Tạo bàn mời team</button>
+      <button class="btn wide" id="nearBtn" type="button">Chơi không cần internet</button>
       <button class="btn wide" id="soloBtn" type="button">Tập chơi với máy</button>
       <div class="code-row"><input id="codeInput" maxlength="8" placeholder="Có mã bàn? Nhập ở đây" aria-label="Mã bàn"><button class="btn" id="codeBtn" type="button">Vào</button></div>
     </div>
@@ -54,6 +57,7 @@
     <button class="btn small" data-guide>Luật</button>
   </header>
   <div class="notice" id="notice" role="status" hidden></div>
+  <button class="btn primary rescan" id="rescanBtn" hidden>Quét lại</button>
   <section class="stage" id="stage" aria-label="Bàn chơi">
     <div class="scene"><div class="table3d"><div class="rim"></div><div class="felt"><svg viewBox="-100 -100 200 200" id="motif" aria-hidden="true"></svg></div></div></div>
     <div class="center">
@@ -68,6 +72,7 @@
 </main>
 
 <dialog id="guide" class="dialog"><div id="guideBody"></div></dialog>
+<dialog id="near" class="dialog near"><div id="nearBody"></div></dialog>
 <dialog id="ask" class="dialog small"><p id="askText"></p><div class="ask-row"><button class="btn" id="askNo">Ở lại</button><button class="btn primary" id="askYes">Đồng ý</button></div></dialog>
 <div id="toast" class="toast" role="status"></div>
 <script src="vendor/mqtt.min.js"></script>

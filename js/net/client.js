@@ -1,6 +1,7 @@
+import { makeAnswer, readSignal } from './rtc.js';
 import { digest, open, seal, sharedKey } from './crypto.js';
 
-export class Client {
+export class RelayGuest {
   constructor({ identity, secrets, relay, name, avatar, onView, onFull = () => {}, now = Date.now }) {
     Object.assign(this, { identity, secrets, relay, name, avatar, onView, onFull, now });
     this.key = null;
@@ -84,4 +85,62 @@ export class Client {
   }
 
   silentFor() { return this.now() - this.lastViewAt; }
+
+  get lost() { return this.lastViewAt > 0 && this.silentFor() > 12000; }
+
+  leave() {
+    this.send({ t: 'leave' });
+    setTimeout(() => this.relay.close(), 700);
+  }
+}
+
+export class NearGuest {
+  constructor({ token, name, avatar, onView, onFull }) {
+    Object.assign(this, { token, name, avatar, onView, onFull });
+    this.lastBeat = 0;
+    this.heardAt = 0;
+  }
+
+  async answer(text) {
+    const offer = readSignal(text);
+    if (offer?.kind !== 'o') return null;
+    this.peer?.close();
+    const { peer, channel, code } = await makeAnswer(offer);
+    this.peer = peer;
+    this.joined = channel.then((opened) => this.use(opened));
+    return code;
+  }
+
+  async use(channel) {
+    if (channel.readyState !== 'open') await new Promise((resolve) => { channel.onopen = resolve; });
+    this.channel = channel;
+    return new Promise((resolve) => {
+      channel.onmessage = ({ data }) => {
+        const message = JSON.parse(data);
+        this.heardAt = Date.now();
+        resolve();
+        if (message.full) this.onFull();
+        else this.onView(message.view);
+      };
+      this.send({ t: 'join', token: this.token, name: this.name, avatar: this.avatar });
+    });
+  }
+
+  send(message) {
+    if (this.channel?.readyState === 'open') this.channel.send(JSON.stringify(message));
+  }
+
+  tick() {
+    if (Date.now() - this.lastBeat < 3000) return;
+    this.lastBeat = Date.now();
+    this.send({ t: 'ping' });
+  }
+
+  get lost() { return this.heardAt > 0 && (this.channel?.readyState !== 'open' || Date.now() - this.heardAt > 12000); }
+
+  leave() {
+    this.send({ t: 'leave' });
+    const { peer } = this;
+    setTimeout(() => peer?.close(), 400);
+  }
 }

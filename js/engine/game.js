@@ -72,7 +72,12 @@ export function removePlayer(g, id) {
   g.seats[seat] = null;
 }
 
-export const readyPlayers = (g) => g.seats.filter((p) => p && !p.leaving && !p.away && p.chips > 0);
+const withChips = (g) => g.seats.filter((p) => p && !p.leaving && p.chips > 0);
+export const mustDealAbsent = (g) => {
+  const present = withChips(g).filter((p) => !p.away).length;
+  return present <= 1 && withChips(g).length >= 2;
+};
+export const readyPlayers = (g) => withChips(g).filter((p) => !p.away || mustDealAbsent(g));
 
 function post(player, amount) {
   const paid = Math.min(amount, player.chips);
@@ -91,6 +96,7 @@ export function startHand(g, randomInt) {
   if (isPlaying(g)) return false;
   clearLeavers(g);
   if (readyPlayers(g).length < 2) return false;
+  const dealt = new Set(readyPlayers(g));
   g.handNo++;
   if (g.growEvery) g.bigBlind = g.baseBigBlind * 2 ** Math.min(10, Math.floor((g.handNo - 1) / g.growEvery));
   g.deck = shuffledDeck(randomInt);
@@ -100,7 +106,7 @@ export function startHand(g, randomInt) {
   g.street = 'preflop';
   for (const p of g.seats) {
     if (!p) continue;
-    const active = !p.away && p.chips > 0;
+    const active = dealt.has(p);
     Object.assign(p, { bet: 0, totalBet: 0, cards: [], inHand: active, folded: false, allIn: false, acted: false, lastAction: '' });
   }
   const active = (p) => p.inHand;

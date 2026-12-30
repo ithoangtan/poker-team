@@ -30,7 +30,7 @@ function placeSeats(view) {
     else angle += Math.sin(2 * (angle - Math.PI / 2)) * 0.14;
     const cos = Math.cos(angle);
     const wide = portrait ? Math.sign(cos) * Math.abs(cos) ** 0.5 : cos;
-    return [seat, { x: 50 + rx * (Math.abs(cos) < 0.01 ? 0 : wide), betShift: Math.abs(cos) < 0.35 && Math.sin(angle) < 0 ? (portrait ? 23 : 10) : 0, y: cy + ry * Math.sin(angle), cos: Math.cos(angle), sin: Math.sin(angle) }];
+    return [seat, { x: 50 + rx * (Math.abs(cos) < 0.01 ? 0 : wide), betDrop: portrait && Math.abs(Math.sin(angle)) < 0.35 ? 9 : 0, betShift: Math.abs(cos) < 0.35 && Math.sin(angle) < 0 ? (portrait ? 23 : 10) : 0, y: cy + ry * Math.sin(angle), cos: Math.cos(angle), sin: Math.sin(angle) }];
   }));
 }
 
@@ -91,7 +91,7 @@ export function renderTable(view, handlers) {
       if (betHtml && previous) sound.play('chip');
     }
     node.bet.className = 'bet';
-    node.bet.style.cssText = `left:${50 + (place.x - 50) * 0.56 + place.betShift}%;top:${47 + (place.y - 47) * (place.sin > 0.8 ? 0.5 : 0.56)}%`;
+    node.bet.style.cssText = `left:${50 + (place.x - 50) * 0.56 + place.betShift}%;top:${47 + (place.y - 47) * (place.sin > 0.8 ? 0.5 : 0.56) + place.betDrop}%`;
   }
   renderBoard(view, newHand);
   $('pot').innerHTML = view.pot ? `${chipStack(view.pot, view.bigBlind)}<span>Hũ <b>${money(view.pot)}</b></span>` : '';

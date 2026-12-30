@@ -1,5 +1,5 @@
 import { parseCards, HAND_NAMES } from '../engine/cards.js';
-import { $, cardHtml } from './parts.js';
+import { $, cardHtml, chipStack } from './parts.js';
 
 const HANDS = [
   ['Thùng phá sảnh', '5 lá liền nhau, cùng chất', '9h 8h 7h 6h 5h', 5],
@@ -22,6 +22,41 @@ const TERMS = [
   ['Hũ phụ', 'Người tất tay với ít chip chỉ thắng được phần chip tương ứng. Phần dư thành hũ phụ cho những người còn lại.'],
 ];
 
+const MARKS = [
+  [67, 29.4, 'Hũ', 'Tổng chip đang tranh nhau. Thắng ván là lấy hết.'],
+  [30, 36.5, 'Bài chung', 'Ai cũng dùng được. Mở dần tới đủ 5 lá.'],
+  [36, 55, 'Bài của bạn', '2 lá riêng, chỉ mình bạn thấy.'],
+  [38, 65, 'Chip của bạn', 'Số chip còn lại. Vòng vàng quanh hình là thời gian còn lại của lượt.'],
+  [2, 68.4, 'Chỉ cách chơi', 'Bạn đang có bài gì, dễ thắng cỡ nào, nên đi nước nào và vì sao.'],
+  [2, 79.4, 'Mức cược', 'Chọn nhanh hoặc kéo thanh trượt trước khi bấm nút vàng.'],
+  [2, 91.4, 'Ba nút hành động', 'Bỏ bài, Theo (hoặc Xem), Tố. Chỉ hiện khi tới lượt bạn.'],
+];
+
+const MINE = 'Ks Kh';
+const RIVAL = 'Qd Qc';
+const BOARD = 'Kd 7s Qh 2c 9d';
+const WINNING = new Set(parseCards('Ks Kh Kd Qh 9d'));
+const row = (text, count, best) => parseCards(text).slice(0, count).map((c) => cardHtml(c, best ? (WINNING.has(c) ? 'best' : 'dim') : '')).join('');
+const slots = (count) => '<span class="card slot"></span>'.repeat(count);
+const chips = (amount, label) => `<span class="g-chip">${chipStack(amount, 20)}${label}</span>`;
+
+function scene({ open = 0, reveal = false, pot = 0, mine = '', rival = '' }) {
+  return `<div class="g-scene" aria-hidden="true">
+    <div class="g-side"><span class="g-face">🦊</span><span class="g-cards">${reveal ? row(RIVAL, 2) : cardHtml(null) + cardHtml(null)}</span><small>Lan</small>${rival}</div>
+    <div class="g-mid"><span class="g-cards">${row(BOARD, open, reveal)}${slots(5 - open)}</span>${pot ? chips(pot, `Hũ ${pot}`) : ''}</div>
+    <div class="g-side"><span class="g-face">🐯</span><span class="g-cards">${row(MINE, 2, reveal)}</span><small>Bạn</small>${mine}</div>
+  </div>`;
+}
+
+const STEPS = [
+  ['Chia bài', 'Mỗi người nhận 2 lá riêng. Hai người đặt tiền mù để hũ có sẵn chip.', { mine: chips(10, 'Mù nhỏ 10'), rival: chips(20, 'Mù lớn 20') }],
+  ['Cược vòng 1', 'Nhìn 2 lá của mình rồi chọn chơi tiếp hay bỏ. Bạn có đôi K, rất mạnh, nên tố.', { mine: chips(60, 'Tố lên 60'), rival: chips(60, 'Theo') }],
+  ['Mở 3 lá chung (Flop)', 'Có thêm lá K ở giữa: bạn đã có Sám cô K. Mọi người cược vòng 2.', { open: 3, pot: 120 }],
+  ['Mở lá thứ 4 (Turn)', 'Lá 2 không giúp ai. Cược vòng 3.', { open: 4, pot: 240 }],
+  ['Mở lá thứ 5 (River)', 'Đủ 5 lá chung. Cược vòng cuối.', { open: 5, pot: 480 }],
+  ['Lật bài', 'Máy tự ghép 5 lá mạnh nhất của từng người. Sám cô K của bạn (viền vàng) hơn Sám cô Q của Lan, bạn lấy hũ 480.', { open: 5, reveal: true, mine: '<span class="g-win">+480</span>' }],
+];
+
 export function handRowsHtml(current = -1) {
   return HANDS.map(([name, note, cards, lit], i) => `
     <li class="${HAND_NAMES.indexOf(name) === current ? 'current' : ''}">
@@ -35,23 +70,22 @@ export function openGuide(currentCategory = -1) {
   $('guideBody').innerHTML = `
     <header><h2>Luật chơi trong 2 phút</h2><button class="btn small" id="guideClose">Đóng</button></header>
     <p>Mục tiêu: giành chip trong hũ. Có 2 cách: có tay bài mạnh nhất khi lật bài, hoặc cược để mọi người khác bỏ bài.</p>
+    <h3>Màn hình chơi có gì</h3>
+    <div class="g-screen">
+      <div class="g-shot"><img src="img/ban-choi.jpg" width="780" height="1560" alt="Ảnh bàn chơi trên điện thoại, đánh số từ 1 tới 7">
+        ${MARKS.map(([x, y], i) => `<span class="g-mark" style="left:${x}%;top:${y}%">${i + 1}</span>`).join('')}</div>
+      <ol class="g-legend">${MARKS.map(([, , name, note], i) => `<li><span class="g-mark">${i + 1}</span><span><b>${name}.</b> ${note}</span></li>`).join('')}</ol>
+    </div>
     <h3>Một ván diễn ra thế nào</h3>
-    <ol class="steps">
-      <li><b>Chia bài.</b> Mỗi người nhận 2 lá riêng. Hai người đặt tiền mù.</li>
-      <li><b>Cược vòng 1.</b> Nhìn 2 lá của mình rồi quyết định chơi tiếp hay bỏ.</li>
-      <li><b>Mở 3 lá chung (Flop),</b> cược vòng 2.</li>
-      <li><b>Mở lá thứ 4 (Turn),</b> cược vòng 3.</li>
-      <li><b>Mở lá thứ 5 (River),</b> cược vòng cuối.</li>
-      <li><b>Lật bài.</b> Mỗi người ghép 5 lá mạnh nhất từ 2 lá riêng và 5 lá chung. Máy tự ghép và so giúp bạn.</li>
-    </ol>
+    <ol class="g-steps">${STEPS.map(([name, note, picture], i) => `<li>${scene(picture)}<p><b>${i + 1}. ${name}.</b> ${note}</p></li>`).join('')}</ol>
     <h3>Các nút khi tới lượt</h3>
-    <dl class="terms">
-      <dt>Bỏ bài</dt><dd>Nghỉ ván này. Mất số chip đã đặt trước đó.</dd>
-      <dt>Xem</dt><dd>Không đặt thêm, nhường lượt. Chỉ được khi chưa ai cược hơn bạn.</dd>
-      <dt>Theo</dt><dd>Đặt bằng người cược cao nhất để chơi tiếp.</dd>
-      <dt>Cược, Tố</dt><dd>Đặt cao hơn. Người khác phải theo, tố lại hoặc bỏ.</dd>
-      <dt>Tất tay</dt><dd>Đặt hết chip. Bạn chờ lật bài, không phải quyết định gì nữa.</dd>
-    </dl>
+    <ul class="g-moves">
+      <li><span class="act fold">Bỏ bài</span><span>Nghỉ ván này. Mất số chip đã đặt trước đó.</span></li>
+      <li><span class="act call">Xem</span><span>Không đặt thêm, nhường lượt. Chỉ được khi chưa ai cược hơn bạn.</span></li>
+      <li><span class="act call">Theo 20</span><span>Đặt bằng người cược cao nhất để chơi tiếp.</span></li>
+      <li><span class="act raise">Tố lên 40</span><span>Đặt cao hơn. Người khác phải theo, tố lại hoặc bỏ.</span></li>
+      <li><span class="act raise">Tất tay</span><span>Đặt hết chip rồi chờ lật bài, không phải quyết định gì nữa.</span></li>
+    </ul>
     <h3>Tay bài mạnh tới yếu</h3>
     <ul class="ranks">${handRowsHtml(currentCategory)}</ul>
     <p class="hint">Trùng loại thì so số lớn hơn, rồi so lá lẻ. Chất ♠ ♥ ♦ ♣ ngang nhau. A lớn nhất, cũng dùng được trong sảnh A 2 3 4 5.</p>

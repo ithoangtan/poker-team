@@ -27,12 +27,21 @@
       <button class="btn ghost wide" id="notThisRoom" type="button">Không vào bàn này</button>
     </div>
     <div id="createBox">
-      <details class="settings">
-        <summary>Cài đặt bàn</summary>
-        <label class="field row">Độ dài trận<select id="setLength">
-          <option value="1000,20,8">Vừa: 1000 chip, mù 20</option>
-          <option value="500,50,5">Nhanh: 500 chip, mù 50</option>
-          <option value="2000,20,12">Dài: 2000 chip, mù 20</option>
+      <details class="settings" open>
+        <summary>Tiền vào, mù và thời gian</summary>
+        <label class="field row">Chọn nhanh<select id="setLength">
+          <option value="1000,20,8">Vừa: vào 1000, mù 10/20</option>
+          <option value="500,50,5">Nhanh: vào 500, mù 25/50</option>
+          <option value="2000,20,12">Dài: vào 2000, mù 10/20</option>
+          <option value="custom">Tự chỉnh</option>
+        </select></label>
+        <div class="money-row">
+          <label class="field">Tiền vào mỗi người<input type="number" inputmode="numeric" id="setChips" min="100" max="1000000" step="1" value="1000"></label>
+          <label class="field">Mù nhỏ ban đầu<input type="number" inputmode="numeric" id="setBlind" min="1" max="50000" step="1" value="10"></label>
+        </div>
+        <p class="hint" id="blindHint"></p>
+        <label class="field row">Tăng mù<select id="setGrow">
+          <option value="5">Gấp đôi sau mỗi 5 ván</option><option value="8" selected>Gấp đôi sau mỗi 8 ván</option><option value="12">Gấp đôi sau mỗi 12 ván</option><option value="0">Không tăng</option>
         </select></label>
         <label class="field row">Thời gian mỗi lượt<select id="setTurn">
           <option value="45">45 giây</option><option value="25">25 giây</option><option value="90">90 giây</option>

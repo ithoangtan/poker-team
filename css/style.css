@@ -47,11 +47,12 @@ button { cursor: pointer; touch-action: manipulation; }
 #createBox, #joinBox { display: flex; flex-direction: column; gap: 10px; }
 .field { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
 .field.row { margin-top: 10px; }
-input:not([type]), input[type='text'], select { min-height: 46px; min-width: 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: #1c1012; font-size: 16px; font-weight: 400; width: 100%; }
+input:not([type]), input[type='text'], input[type='number'], select { min-height: 46px; min-width: 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: #1c1012; font-size: 16px; font-weight: 400; width: 100%; }
 ::placeholder { color: #a88f80; }
 .avatars { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .avatars button { aspect-ratio: 1; border: 2px solid transparent; border-radius: 12px; background: #1c1012; font-size: 22px; padding: 0; }
 .avatars [aria-checked='true'] { border-color: var(--gold); background: #4a2c1d; }
+.money-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; } .settings .hint { margin: 6px 0 0; }
 .settings summary { cursor: pointer; color: var(--soft); min-height: 32px; }
 .code-row { display: flex; gap: 8px; }
 

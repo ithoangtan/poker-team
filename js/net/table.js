@@ -14,10 +14,10 @@ const within = (value, low, high, fallback) => {
 };
 
 export function cleanSettings(raw = {}) {
-  const bigBlind = within(raw.bigBlind, 2, 1000, 20);
+  const bigBlind = within(raw.bigBlind, 2, 100000, 20);
   return {
     bigBlind: bigBlind - (bigBlind % 2),
-    startChips: within(raw.startChips, 100, 100000, 1000),
+    startChips: within(raw.startChips, 100, 1000000, 1000),
     growEvery: within(raw.growEvery, 0, 100, 8),
     turnSeconds: within(raw.turnSeconds, 10, 600, 45),
     pauseSeconds: 7,

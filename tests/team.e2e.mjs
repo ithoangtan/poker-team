@@ -21,7 +21,7 @@ const [host, ...guests] = players;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 await host.goto(url);
 await host.fill('#nameInput', names[0]);
-await host.click('.settings summary');
+
 await host.selectOption('#setLength', '500,50,5');
 await host.selectOption('#setTurn', '25');
 await host.click('#createBtn');

@@ -49,7 +49,7 @@ const near = async (page, name, button) => {
   await page.click('#nearBtn');
   await page.click(`.near-buttons >> text=${button}`);
 };
-await host.click('.settings summary');
+
 await host.selectOption('#setLength', '500,50,5');
 await near(host, names[0], 'Mở bàn');
 const pair = async (guest) => {

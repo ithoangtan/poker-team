@@ -42,7 +42,7 @@ const taps = async () => {
 };
 const outage = async () => {
   const host = await open(url, 'Chủ');
-  await host.selectOption('#setTurn', '90').catch(async () => { await host.tap('.settings summary'); await host.selectOption('#setTurn', '90'); });
+  await host.selectOption('#setTurn', '90').catch(async () => {  await host.selectOption('#setTurn', '90'); });
   await host.tap('#createBtn');
   await host.waitForFunction(() => location.hash.length === 9);
   const guest = await open(host.url(), 'Khách');

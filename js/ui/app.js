@@ -188,9 +188,48 @@ function tableFull() {
   toast('Bàn đã đủ 8 người. Nhờ chủ bàn mở bàn khác nhé.');
 }
 
+const numberIn = (id, low, high, fallback) => {
+  const n = Math.floor(Number($(id).value));
+  return Number.isFinite(n) && $(id).value !== '' ? Math.max(low, Math.min(high, n)) : fallback;
+};
+
 function readSettings() {
-  const [startChips, bigBlind, growEvery] = $('setLength').value.split(',').map(Number);
-  return { startChips, bigBlind, growEvery, turnSeconds: Number($('setTurn').value) };
+  const startChips = numberIn('setChips', 100, 1000000, 1000);
+  const smallBlind = Math.min(numberIn('setBlind', 1, 50000, 10), Math.floor(startChips / 4));
+  return { startChips, bigBlind: smallBlind * 2, growEvery: Number($('setGrow').value), turnSeconds: Number($('setTurn').value) };
+}
+
+function explainSettings() {
+  const { startChips, bigBlind } = readSettings();
+  $('blindHint').textContent = `Mỗi người vào ${money(startChips)}, mù ${money(bigBlind / 2)}/${money(bigBlind)}, tức ${money(Math.floor(startChips / bigBlind))} lần mù lớn.`;
+}
+
+function prepareSettings() {
+  const ids = ['setLength', 'setChips', 'setBlind', 'setGrow', 'setTurn'];
+  const saved = read('poker.settings') ?? {};
+  for (const id of ids) if (saved[id] !== undefined) $(id).value = saved[id];
+  const changed = () => {
+    write('poker.settings', Object.fromEntries(ids.map((id) => [id, $(id).value])));
+    explainSettings();
+  };
+  $('setLength').onchange = () => {
+    if ($('setLength').value !== 'custom') {
+      const [chips, bigBlind, grow] = $('setLength').value.split(',').map(Number);
+      $('setChips').value = chips;
+      $('setBlind').value = bigBlind / 2;
+      $('setGrow').value = grow;
+    }
+    changed();
+  };
+  for (const id of ['setChips', 'setBlind', 'setGrow']) $(id).oninput = () => { $('setLength').value = 'custom'; changed(); };
+  for (const id of ['setChips', 'setBlind']) $(id).onchange = () => {
+    const { startChips, bigBlind } = readSettings();
+    $('setChips').value = startChips;
+    $('setBlind').value = bigBlind / 2;
+    changed();
+  };
+  $('setTurn').onchange = changed;
+  explainSettings();
 }
 
 function send(message) {
@@ -416,6 +455,7 @@ function setup() {
   });
   addEventListener('online', () => comeBack(Infinity));
   for (const gesture of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(gesture, () => { sound.unlock(); keepScreenOn(); }, { passive: true, capture: true });
+  prepareSettings();
   prepareNear();
   hintInAppBrowser();
   route();

@@ -1,5 +1,5 @@
 import { cardHtml, chipStack, escapeHtml, money, AVATARS, $ } from './parts.js';
-import { shortResult } from './coach-panel.js';
+import { handOf, shortName, shortResult } from './coach-panel.js';
 
 const seatNodes = new Map();
 let shownHand = -1;
@@ -18,20 +18,22 @@ export function drawMotif() {
 const SIDES = { 1: [0, 1, 0], 2: [1, 0, 1], 3: [1, 1, 1], 4: [2, 0, 2], 5: [2, 1, 2], 6: [3, 0, 3], 7: [3, 1, 3] };
 
 function columnRows(count, height) {
-  if (count === 1) return [height * 0.4];
-  if (count === 2) return [height * 0.66, height * 0.27];
-  return [height - 52, (height - 2) / 2, 50];
+  if (count === 1) return [height * 0.5];
+  if (count === 2) return [height * 0.63, 50];
+  return [height - 54, height / 2, 50];
 }
 
-function placeInColumns(order, { width, height }) {
-  const me = { x: width / 2, y: height - 46, bet: [width / 2, height - 104] };
+function placeInColumns(order, { width, height }, board) {
   const [left, top, right] = SIDES[order.length - 1] ?? [0, 0, 0];
-  const edge = 37;
-  const side = (rows, x, inward) => rows.map((y) => ({ x, y, bet: [x + inward * 46, y - 6] }));
-  const spots = [me,
-    ...side(columnRows(left, height).slice(0, left), edge, 1),
-    ...(top ? [{ x: width / 2, y: 46, bet: [width / 2 + 50, 40] }] : []),
-    ...side(columnRows(right, height).slice(0, right), width - edge, -1).reverse()];
+  const edge = 38;
+  const clear = (y) => (y > board.top - 12 && y < board.bottom + 13 ? board.bottom + 15 : y);
+  const belowBanner = (y) => (y > board.top - 12 && y < board.bottom + 46 ? board.bottom + 54 : y);
+  const side = (count, x, betX, anchor) => columnRows(count, height).slice(0, count).map((y) => ({ x, y, anchor, bet: [betX, y > height - 60 ? height - 112 : clear(y - 6)], gain: [betX, y > height - 60 ? height - 112 : belowBanner(y - 6)] }));
+  const mineTop = height - 92;
+  const spots = [{ x: width / 2, y: height - 46, bet: [width / 2, mineTop - 13] },
+    ...side(left, edge, 78, 'from-left'),
+    ...(top ? [{ x: width / 2, y: 4, hang: true, anchor: 'from-left', bet: [width / 2 + 40, 34] }] : []),
+    ...side(right, width - edge, width - 78, 'from-right').reverse()];
   return new Map(order.map((seat, i) => [seat, spots[i]]));
 }
 
@@ -61,32 +63,53 @@ function placeSeats(view) {
   const size = { width: stage.clientWidth, height: stage.clientHeight };
   const compact = size.width < 700;
   stage.classList.toggle('compact', compact);
-  if (compact) stage.style.setProperty('--cw', `${Math.max(30, Math.min(50, Math.floor((size.width - 172) / 5)))}px`);
-  else stage.style.removeProperty('--cw');
-  stage.style.setProperty('--mine', `${Math.max(42, Math.min(56, Math.floor((size.width - 236) / 2)))}px`);
-  return compact ? placeInColumns(order, size) : placeOnEllipse(order, size);
+  const card = Math.max(30, Math.min(52, Math.floor((size.width - 176) / 5), Math.floor((size.height - 265) / 1.42)));
+  const boardTop = Math.max(103, Math.round(size.height * 0.36 - card * 0.71));
+  if (compact) {
+    stage.style.setProperty('--cw', `${card}px`);
+    stage.style.setProperty('--board-top', `${boardTop}px`);
+  } else stage.style.removeProperty('--cw');
+  stage.style.setProperty('--mine', `${compact ? Math.max(42, Math.min(56, Math.floor((size.width - 236) / 2))) : Math.max(56, Math.min(74, Math.round(size.height * 0.12)))}px`);
+  return compact ? placeInColumns(order, size, { top: boardTop, bottom: boardTop + card * 1.42 }) : placeOnEllipse(order, size);
+}
+
+function endTag(view, p, mine) {
+  const hand = handOf(view, p);
+  if (hand && (mine || p.shown)) return [shortName(hand.name), view.result?.gains[p.id] ? 'gold' : ''];
+  if (p.shown) return ['Cho xem', ''];
+  if (p.folded) return ['Bỏ bài', 'mute'];
+  if (!p.inHand) return ['', ''];
+  if (view.result?.gains[p.id]) return ['Thắng', 'gold'];
+  return [p.mucked ? 'Úp bài' : 'Đang úp', 'mute'];
+}
+
+function troubleOf(p) {
+  if (p.leaving) return 'Đã rời';
+  if (p.away) return 'Tạm vắng';
+  return p.online ? '' : 'Mất mạng';
 }
 
 function seatHtml(view, p, i, handlers) {
   const mine = i === view.mySeat;
-  const winner = view.result?.gains[p.id];
-  const hand = view.street === 'showdown' ? view.result?.hands[p.id] : null;
-  const best = hand && winner ? new Set(hand.best) : null;
-  const cards = p.inHand && !p.folded
-    ? (p.cards ?? new Array(p.cardCount).fill(null)).map((c) => cardHtml(c, best ? (best.has(c) ? 'best' : 'dim') : '')).join('') : '';
-  const badge = p.leaving ? 'Đã rời' : p.away ? 'Tạm vắng' : !p.online ? 'Mất mạng' : hand ? hand.name : winner && !hand ? 'Thắng' : p.lastAction;
-  const tone = /Bỏ|vắng|rời|mạng/.test(badge) ? 'mute' : /Tố|Cược|Tất/.test(badge) ? 'hot' : hand && winner ? 'gold' : '';
+  const ended = view.street === 'showdown';
+  const hand = ended && view.result?.gains[p.id] ? handOf(view, p) : null;
+  const best = hand && new Set(hand.best);
+  const visible = p.inHand && (!p.folded || (p.cards && (mine || p.shown)));
+  const cards = visible ? (p.cards ?? new Array(p.cardCount).fill(null)).map((c) => cardHtml(c, best?.has(c) ? 'best' : '')).join('') : '';
+  const trouble = troubleOf(p);
+  const [tag, tagTone] = ended && !trouble ? endTag(view, p, mine) : ['', ''];
+  const badge = trouble || (ended ? '' : p.lastAction);
+  const tone = /Bỏ|vắng|rời|mạng/.test(badge) ? 'mute' : /Tố|Cược|Tất/.test(badge) ? 'hot' : '';
   const out = p.chips === 0 && !p.inHand;
   return `
     <div class="hand">${cards}</div>
-    <div class="who">
-      <span class="ring"></span><span class="face">${AVATARS[p.avatar % AVATARS.length]}</span>
-      ${view.button === i && view.handNo ? '<span class="dealer" title="Nút chia bài">D</span>' : ''}
-      ${p.emote ? `<span class="emote">${p.emote}</span>` : ''}
-    </div>
-    <div class="plate"><b>${mine ? 'Bạn' : escapeHtml(p.name)}</b><span>${out ? 'Hết chip' : p.allIn && p.chips === 0 ? 'Tất tay' : money(p.chips)}</span></div>
+    <div class="who"><span class="ring"></span><span class="face">${AVATARS[p.avatar % AVATARS.length]}</span></div>
+    <div class="plate"><b>${mine ? 'Bạn' : escapeHtml(p.name)}</b><span>${out ? 'Hết chip' : p.allIn && p.chips === 0 ? 'Tất tay' : money(p.chips)}</span>
+      ${tag ? `<em class="${tagTone} ${tag.length > 12 ? 'tight' : ''}">${escapeHtml(tag)}</em>` : ''}
+      ${view.button === i && view.handNo ? '<i class="dealer" title="Nút chia bài">D</i>' : ''}
+      ${ended && p.ready && !p.bot ? '<i class="ready" title="Đã sẵn sàng ván mới">✓</i>' : ''}</div>
     ${badge ? `<div class="badge ${tone}">${escapeHtml(badge)}</div>` : ''}
-    ${winner ? `<div class="gain">+${money(winner)}</div>` : ''}
+    ${p.emote ? `<span class="emote">${p.emote}</span>` : ''}
     ${handlers.canKick(p) ? `<button class="kick" data-kick="${escapeHtml(p.id)}" aria-label="Mời ${escapeHtml(p.name)} ra khỏi bàn">×</button>` : ''}`;
 }
 
@@ -100,6 +123,8 @@ export function renderTable(view, handlers) {
     }
   }
   const newHand = shownHand !== view.handNo;
+  const opening = Math.max(0, view.board.length - (newHand ? 0 : shownBoard.length));
+  if (opening || newHand) $('stage').style.setProperty('--settle', `${opening ? 0.45 + opening * 0.35 : 0.1}s`);
   for (const [seat, place] of places) {
     const p = view.seats[seat];
     let node = seatNodes.get(seat);
@@ -115,17 +140,18 @@ export function renderTable(view, handlers) {
     }
     node.seat.className = ['seat', seat === view.mySeat && 'me', view.toAct === seat && 'turn', p.folded && 'folded',
       (!p.online || p.away || (!p.inHand && view.handNo > 0)) && 'idle', view.result?.gains[p.id] && 'winner',
-      newHand && 'deal', p.emote && 'talking', view.street === 'showdown' && view.result?.hands[p.id] && 'shown'].filter(Boolean).join(' ');
+      newHand && 'deal', place.hang && 'hang', view.street === 'showdown' && 'ended', p.emote && 'talking', view.street === 'showdown' && p.shown && p.cards && 'shown'].filter(Boolean).join(' ');
     node.seat.style.left = `${place.x}px`;
     node.seat.style.top = `${place.y}px`;
     node.seat.style.zIndex = Math.round((place.y / $('stage').clientHeight) * 100);
-    const betHtml = p.bet ? `${chipStack(p.bet, view.bigBlind)}<b>${money(p.bet)}</b>` : '';
+    const gain = view.street === 'showdown' ? view.result?.gains[p.id] : 0;
+    const betHtml = gain ? `<b class="gain">+${money(gain)}</b>` : p.bet ? `${chipStack(p.bet, view.bigBlind)}<b>${money(p.bet)}</b>` : '';
     if (betHtml !== node.betHtml) {
       node.bet.innerHTML = betHtml;
       node.betHtml = betHtml;
     }
-    node.bet.className = 'bet';
-    [node.bet.style.left, node.bet.style.top] = place.bet.map((n) => `${n}px`);
+    node.bet.className = `bet ${place.anchor ?? ''}`;
+    [node.bet.style.left, node.bet.style.top] = (gain && place.gain ? place.gain : place.bet).map((n) => `${n}px`);
   }
   renderBoard(view, newHand);
   $('pot').innerHTML = view.pot ? `${chipStack(view.pot, view.bigBlind)}<span>Hũ <b>${money(view.pot)}</b></span>` : '';

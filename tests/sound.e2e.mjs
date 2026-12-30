@@ -34,6 +34,7 @@ await page.tap('#soloBtn');
 const hear = () => page.evaluate(() => window.ear && { trạngThái: ear.context.state, sốLầnKêu: ear.bursts, đỉnh: +ear.peak.toFixed(2) });
 const end = Date.now() + 28000;
 while (Date.now() < end) {
+  if (await page.locator('#nextBtn').count()) { await page.waitForTimeout(500); await page.tap('#nextBtn', { timeout: 800 }).catch(() => {}); }
   if (await page.locator('#callBtn:enabled').count()) { await page.waitForTimeout(500); await page.tap('#callBtn', { timeout: 800 }).catch(() => {}); }
   await page.waitForTimeout(200);
 }

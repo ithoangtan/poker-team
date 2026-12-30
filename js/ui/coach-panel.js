@@ -1,4 +1,5 @@
 import { advise, describeHolding, estimateEquity, findDraws, suggestedRaise } from '../engine/coach.js';
+import { bestFive, describeScore } from '../engine/cards.js';
 import { escapeHtml, money } from './parts.js';
 
 const STREETS = {
@@ -56,12 +57,20 @@ export function coachHtml(view, analysis) {
   return `${facts}<p class="advice"><b>Gợi ý: ${moveName(view, analysis)}.</b> ${reason(view, analysis)}</p>${draws}`;
 }
 
+export const shortName = (name) => name.replace(' và ', ', ').replace('Mậu thầu, lá cao', 'Lá cao').replace('Thùng cao nhất', 'Thùng').replace(/^(Thùng phá sảnh).*/, '$1');
+
+export function handOf(view, p) {
+  if (view.street !== 'showdown' || !p?.cards || p.folded || view.board.length < 5) return null;
+  const { score, cards } = bestFive([...p.cards, ...view.board]);
+  return { score, best: cards, name: describeScore(score) };
+}
+
 export function shortResult(view) {
   return Object.entries(view.result.gains).sort((a, b) => b[1] - a[1]).map(([id, gain]) => {
     const mine = id === view.seats[view.mySeat]?.id;
     const name = mine ? 'Bạn' : escapeHtml(view.seats.find((p) => p?.id === id)?.name ?? 'Người đã rời');
     const hand = view.result.hands[id]?.name;
-    return `${name} thắng ${money(gain)}${hand ? ` · ${hand}` : ''}`;
+    return `${name} thắng ${money(gain)}${hand ? ` · ${shortName(hand)}` : ''}`;
   }).join('<br>');
 }
 
@@ -72,7 +81,8 @@ export function explainResult(view) {
   const names = main.winners.map(nameOf).join(' và ');
   if (!result.shown) return `${names} thắng ${money(main.amount)} chip vì mọi người khác đã bỏ bài. Không phải lật bài.`;
   const tie = main.winners.length > 1 ? 'chia đôi' : 'thắng';
-  const losers = Object.entries(result.hands).filter(([id]) => !main.winners.includes(id)).sort((a, b) => b[1].score - a[1].score);
+  const known = view.seats.filter(Boolean).map((p) => [p.id, handOf(view, p)]).filter(([, hand]) => hand);
+  const losers = known.filter(([id]) => !main.winners.includes(id)).sort((a, b) => b[1].score - a[1].score);
   const versus = losers.length ? `, hơn ${losers[0][1].name} của ${nameOf(losers[0][0]).replace(/^Bạn$/, 'bạn')}` : '';
   const same = losers.length && losers[0][1].name === main.hand ? ' nhờ lá lẻ cao hơn' : '';
   const side = result.pots.slice(1).map((p) => ` Hũ phụ ${money(p.amount)} chip về ${p.winners.map(nameOf).join(' và ')}.`).join('');

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as G from '../js/engine/game.js';
 import { Table, cleanSettings } from '../js/net/table.js';
 
 function world(names) {
@@ -19,6 +20,7 @@ function world(names) {
 const playAll = (w) => {
   for (let n = 0; n < 30; n++) for (const id of w.online) {
     const v = w.table.viewOf(id);
+    w.table.handle(id, { t: 'ready' });
     if (v.legal) w.table.handle(id, { t: 'act', turn: v.turnNo, action: v.legal.canCheck ? { type: 'check' } : { type: 'call' } });
   }
   w.table.armTurn();
@@ -82,4 +84,75 @@ test('máy chủ bàn ngủ 2 phút rồi mở lại: không ai bị bỏ bài o
   again.tick();
   assert.equal(view.turnNo, turn);
   assert.ok(view.timeLeft > 40000);
+});
+
+const freshHand = (names) => {
+  const w = world(names);
+  w.table.handle(names[0], { t: 'start' });
+  w.step(); w.step();
+  return w;
+};
+const callDown = (w) => {
+  while (w.table.game.street !== 'showdown') {
+    const g = w.table.game;
+    const { id } = g.seats[g.toAct];
+    const v = w.table.viewOf(id);
+    assert.ok(w.table.handle(id, { t: 'act', turn: v.turnNo, action: v.legal.canCheck ? { type: 'check' } : { type: 'call' } }));
+  }
+};
+const seenBy = (w, viewer, target) => w.table.viewOf(viewer).seats.find((p) => p?.id === target).cards;
+
+test('lật bài: người thắng mở sẵn, người thua tự chọn cho xem hay úp, không lộ tên tay bài', () => {
+  const w = freshHand(['an', 'binh', 'chi']);
+  callDown(w);
+  const winners = Object.keys(w.table.game.result.gains);
+  const losers = ['an', 'binh', 'chi'].filter((id) => !winners.includes(id));
+  for (const id of winners) assert.equal(seenBy(w, 'nguoi-xem', id).length, 2);
+  for (const id of losers) {
+    assert.equal(seenBy(w, 'nguoi-xem', id), null);
+    assert.equal(w.table.viewOf('nguoi-xem').result.hands[id], undefined);
+    assert.equal(seenBy(w, id, id).length, 2);
+  }
+  if (losers.length === 2) {
+    assert.ok(w.table.handle(losers[0], { t: 'show' }));
+    assert.equal(seenBy(w, losers[1], losers[0]).length, 2);
+    assert.ok(w.table.handle(losers[1], { t: 'muck' }));
+    assert.equal(seenBy(w, losers[0], losers[1]), null);
+  }
+});
+
+test('mọi người bỏ bài: người thắng cũng được chọn cho xem', () => {
+  const w = freshHand(['an', 'binh']);
+  const g = w.table.game;
+  const folder = g.seats[g.toAct].id;
+  const winner = folder === 'an' ? 'binh' : 'an';
+  assert.equal(w.table.handle(winner, { t: 'show' }), false);
+  w.table.handle(folder, { t: 'act', turn: g.turnNo, action: { type: 'fold' } });
+  assert.equal(seenBy(w, folder, winner), null);
+  assert.ok(w.table.handle(winner, { t: 'show' }));
+  assert.equal(seenBy(w, folder, winner).length, 2);
+  assert.ok(w.table.handle(folder, { t: 'show' }));
+});
+
+test('đủ người bấm Ván mới mới chia; người mất mạng không giữ chân bàn; chủ bàn chia luôn được', () => {
+  const w = freshHand(['an', 'binh', 'chi']);
+  callDown(w);
+  const hand = w.table.game.handNo;
+  const later = () => { w.now += 90000; w.table.tick(); w.now += 2000; w.table.tick(); };
+  later();
+  assert.equal(w.table.game.handNo, hand);
+  assert.deepEqual(w.table.viewOf('an').waitingFor, ['an', 'binh', 'chi'].sort((a, b) => G.seatOf(w.table.game, a) - G.seatOf(w.table.game, b)));
+  w.table.handle('an', { t: 'ready' });
+  w.table.handle('binh', { t: 'ready' });
+  later();
+  assert.equal(w.table.game.handNo, hand);
+  w.online.delete('chi');
+  later();
+  assert.equal(w.table.game.handNo, hand + 1);
+  w.online.add('chi');
+  callDown(w);
+  assert.equal(w.table.handle('binh', { t: 'deal' }), false);
+  assert.ok(w.table.handle('an', { t: 'deal' }));
+  later();
+  assert.equal(w.table.game.handNo, hand + 2);
 });

@@ -8,11 +8,14 @@ const EMOTES = ['😂', '🔥', '😭', '👏', '🤔', '😎'];
 
 const emotesHtml = `<div class="emotes" aria-label="Gửi cảm xúc">${EMOTES.map((e) => `<button data-emote="${e}" aria-label="Gửi ${e}">${e}</button>`).join('')}</div>`;
 
+const choiceHtml = (me) => (me.cards?.length && me.inHand && !me.shown && !me.mucked
+  ? '<button class="btn" id="showBtn">Cho xem bài</button><button class="btn" id="muckBtn">Úp bài</button>' : '');
+
 export function renderActions(view, { isHost, send, share }) {
   const me = view.seats[view.mySeat];
   const seated = view.seats.filter(Boolean);
   const waitingStart = !view.running;
-  const key = JSON.stringify([view.turnNo, view.legal, view.street, view.champion, waitingStart, seated.length, me?.chips, me?.away, me?.folded, me?.inHand, view.mySeat, isHost]);
+  const key = JSON.stringify([view.turnNo, view.legal, view.street, view.champion, waitingStart, seated.length, me?.chips, me?.away, me?.folded, me?.inHand, view.mySeat, isHost, me?.shown, me?.mucked, me?.ready, view.waitingFor]);
   if (key === shownKey) return;
   shownKey = key;
   const root = $('actions');
@@ -24,7 +27,7 @@ export function renderActions(view, { isHost, send, share }) {
     return;
   }
   if (view.champion) {
-    root.innerHTML = isHost ? '<button class="btn primary wide" id="againBtn">Chơi trận mới</button>' : '<p class="status">Trận đã xong. Chờ chủ bàn mở trận mới.</p>';
+    root.innerHTML = choiceHtml(me) + (isHost ? '<button class="btn primary grow" id="againBtn">Chơi trận mới</button>' : `<p class="status">Chờ chủ bàn mở trận mới.</p>`);
     if (me.chips === 0) root.insertAdjacentHTML('beforeend', '<button class="btn" id="rebuyBtn"></button>');
   } else if (waitingStart) {
     const enough = seated.length >= 2;
@@ -35,17 +38,29 @@ export function renderActions(view, { isHost, send, share }) {
   } else if (me.away) {
     root.innerHTML = '<p class="status">Bạn đang tạm vắng vì bỏ lỡ 2 lượt.</p><button class="btn primary" id="backBtn">Tôi quay lại</button>';
   } else if (me.chips === 0 && !(me.inHand && view.street !== 'showdown')) {
-    root.innerHTML = '<p class="status">Bạn hết chip.</p><button class="btn primary" id="rebuyBtn"></button>';
+    root.innerHTML = `${view.street === 'showdown' ? choiceHtml(me) : '<p class="status">Bạn hết chip.</p>'}<button class="btn primary grow" id="rebuyBtn"></button>`;
+  } else if (view.street === 'showdown' && !me.ready) {
+    root.innerHTML = `${choiceHtml(me)}<button class="btn primary grow" id="nextBtn">Ván mới</button>`;
+  } else if (view.street === 'showdown') {
+    root.classList.add('talk');
+    const names = view.waitingFor.map((id) => view.seats.find((p) => p?.id === id)?.name).filter(Boolean);
+    root.innerHTML = `<p class="status"><span id="waitingFor"></span></p><div class="talk-row">${emotesHtml}${isHost && names.length ? '<button class="btn small" id="dealBtn">Chia luôn</button>' : ''}</div>`;
+    $('waitingFor').textContent = names.length ? `Chờ ${names.join(', ')} bấm "Ván mới".` : 'Mọi người đã sẵn sàng, đang chia bài.';
   } else {
     const acting = view.seats[view.toAct];
-    const text = view.street === 'showdown' ? 'Ván mới sắp chia bài.' : view.street === 'waiting' ? 'Sắp chia bài.' : !me.inHand ? 'Bạn sẽ được chia bài từ ván sau.' : '';
+    const text = view.street === 'waiting' ? 'Sắp chia bài.' : !me.inHand ? 'Bạn sẽ được chia bài từ ván sau.' : '';
     root.classList.add('talk');
     root.innerHTML = `<p class="status">${text || '<span id="waitingFor"></span>'}</p>${emotesHtml}`;
     if (!text && acting) $('waitingFor').textContent = `Đang chờ ${acting.name}${me.folded ? '. Bạn đã bỏ bài ván này' : ''}.`;
   }
-  const on = (id, handler) => { if ($(id)) $(id).onclick = handler; };
+  const readyAt = Date.now() + (view.street === 'showdown' ? 450 : 0);
+  const on = (id, handler) => { if ($(id)) $(id).onclick = () => { if (Date.now() >= readyAt) handler(); }; };
   if ($('rebuyBtn')) $('rebuyBtn').textContent = `Nhận lại ${money(view.startChips)} chip`;
   on('rebuyBtn', () => send({ t: 'rebuy' }));
+  on('showBtn', () => send({ t: 'show' }));
+  on('muckBtn', () => send({ t: 'muck' }));
+  on('nextBtn', () => send({ t: 'ready' }));
+  on('dealBtn', () => send({ t: 'deal' }));
   on('backBtn', () => send({ t: 'back' }));
   on('againBtn', () => send({ t: 'restart' }));
   on('startBtn', () => send({ t: 'start' }));

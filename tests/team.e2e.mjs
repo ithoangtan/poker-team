@@ -49,6 +49,7 @@ const actor = async (page, i) => {
         const shown = !!document.querySelector('.banner.on');
         const leak = !shown && [...document.querySelectorAll('.seat:not(.me):not(.shown) .hand .card')].some((c) => !c.classList.contains('back'));
         const hand = document.getElementById('blindInfo').textContent.match(/Ván (\d+)/)?.[1];
+        document.getElementById('nextBtn')?.click();
         const call = document.getElementById('callBtn');
         let acted = false;
         if (call && !call.disabled) {

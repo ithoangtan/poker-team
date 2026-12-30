@@ -107,7 +107,7 @@ export function startHand(g, randomInt) {
   for (const p of g.seats) {
     if (!p) continue;
     const active = dealt.has(p);
-    Object.assign(p, { bet: 0, totalBet: 0, cards: [], inHand: active, folded: false, allIn: false, acted: false, lastAction: '' });
+    Object.assign(p, { bet: 0, totalBet: 0, cards: [], inHand: active, folded: false, allIn: false, acted: false, lastAction: '', shown: false, mucked: false, ready: false });
   }
   const active = (p) => p.inHand;
   g.button = nextSeat(g, g.button, active);
@@ -274,6 +274,7 @@ function showdown(g) {
     return { amount, winners, hand: hands[winners[0]].name };
   });
   g.result = { shown: true, pots, hands, gains };
+  for (const id of pots.flatMap((pot) => pot.winners)) g.seats[seatOf(g, id)].shown = true;
   endHand(g);
 }
 
@@ -290,11 +291,37 @@ function endHand(g) {
   if (alive.length === 1) g.champion = alive[0].id;
 }
 
+const canChoose = (g, p) => g.street === 'showdown' && p?.cards.length === 2 && !p.shown;
+
+export function showCards(g, id) {
+  const p = g.seats[seatOf(g, id)];
+  if (!canChoose(g, p)) return false;
+  p.shown = true;
+  p.mucked = false;
+  return true;
+}
+
+export function muckCards(g, id) {
+  const p = g.seats[seatOf(g, id)];
+  if (!canChoose(g, p) || p.mucked) return false;
+  p.mucked = true;
+  return true;
+}
+
+export function getReady(g, id) {
+  const p = g.seats[seatOf(g, id)];
+  if (g.street !== 'showdown' || !p || p.ready || p.chips === 0) return false;
+  muckCards(g, id);
+  p.ready = true;
+  return true;
+}
+
 export function rebuy(g, id) {
   const p = g.seats[seatOf(g, id)];
   if (!p || p.chips > 0 || (isPlaying(g) && p.inHand)) return false;
   p.chips = g.startChips;
   p.rebuys++;
+  p.ready = true;
   p.away = false;
   g.champion = null;
   return true;
@@ -304,10 +331,16 @@ export function restartMatch(g) {
   if (isPlaying(g)) return false;
   clearLeavers(g);
   for (const p of g.seats) {
-    if (p) Object.assign(p, { chips: g.startChips, rebuys: 0, away: false, inHand: false, folded: false, cards: [], lastAction: '' });
+    if (p) Object.assign(p, { chips: g.startChips, rebuys: 0, away: false, inHand: false, folded: false, cards: [], lastAction: '', shown: false, mucked: false, ready: false });
   }
   Object.assign(g, { handNo: 0, bigBlind: g.baseBigBlind, street: 'waiting', board: [], result: null, champion: null });
   return true;
+}
+
+function publicResult(g) {
+  if (!g.result) return null;
+  const open = Object.entries(g.result.hands).filter(([id]) => g.seats[seatOf(g, id)]?.shown);
+  return { ...g.result, hands: Object.fromEntries(open) };
 }
 
 export function viewFor(g, id) {
@@ -326,16 +359,16 @@ export function viewFor(g, id) {
     button: g.button,
     smallBlindSeat: g.smallBlindSeat,
     bigBlindSeat: g.bigBlindSeat,
-    result: g.result,
+    result: publicResult(g),
     champion: g.champion,
     mySeat,
     legal: mySeat >= 0 ? legalActions(g, mySeat) : null,
     seats: g.seats.map((p, i) => {
       if (!p) return null;
-      const visible = i === mySeat || (g.street === 'showdown' && g.result?.hands[p.id]);
-      const { id: playerId, name, bot, avatar, chips, bet, inHand, folded, allIn, away, leaving, lastAction, rebuys } = p;
+      const visible = i === mySeat || (g.street === 'showdown' && p.shown);
+      const { id: playerId, name, bot, avatar, chips, bet, inHand, folded, allIn, away, leaving, lastAction, rebuys, shown, mucked, ready } = p;
       return {
-        id: playerId, name, bot, avatar, chips, bet, inHand, folded, allIn, away, leaving, lastAction, rebuys,
+        id: playerId, name, bot, avatar, chips, bet, inHand, folded, allIn, away, leaving, lastAction, rebuys, shown, mucked, ready,
         cards: visible ? p.cards : null, cardCount: p.cards.length,
       };
     }),

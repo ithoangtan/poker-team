@@ -63,6 +63,9 @@ export class Table {
         this.welcomeBack(id);
         return true;
       case 'rebuy': return G.rebuy(g, id);
+      case 'show': return G.showCards(g, id);
+      case 'muck': return G.muckCards(g, id);
+      case 'ready': return G.getReady(g, id);
       case 'back':
         this.welcomeBack(id);
         return true;
@@ -89,6 +92,10 @@ export class Table {
         if (!this.game.champion || !G.restartMatch(this.game)) return false;
         this.state.running = true;
         this.state.nextHandAt = 0;
+        return true;
+      case 'deal':
+        if (this.game.street !== 'showdown') return false;
+        this.state.dealNow = true;
         return true;
       case 'bot': return this.addBot();
       case 'kick':
@@ -173,12 +180,14 @@ export class Table {
         changed = true;
       }
     } else if (s.running && !g.champion && G.readyPlayers(g).length >= 2) {
-      if (!s.nextHandAt) {
-        const pause = G.mustDealAbsent(g) ? 8 : s.settings.pauseSeconds + (g.result?.shown ? 2.5 : -2.5);
-        s.nextHandAt = now + (g.street === 'waiting' ? 600 : pause * 1000);
+      if (this.waitingFor().length) {
+        s.nextHandAt = 0;
+      } else if (!s.nextHandAt) {
+        s.nextHandAt = now + this.pauseBeforeDeal();
         changed = true;
       } else if (now >= s.nextHandAt) {
         s.nextHandAt = 0;
+        s.dealNow = false;
         G.startHand(g);
         changed = true;
       }
@@ -187,6 +196,19 @@ export class Table {
     }
     this.armTurn();
     return changed;
+  }
+
+  waitingFor() {
+    const g = this.game;
+    if (g.street !== 'showdown' || g.champion || this.state.dealNow) return [];
+    return this.humansOnline().filter((p) => !p.away && !p.ready && p.chips > 0).map((p) => p.id);
+  }
+
+  pauseBeforeDeal() {
+    const g = this.game;
+    if (g.street === 'waiting' || this.state.dealNow) return 600;
+    if (g.seats.some((p) => p?.ready)) return 700;
+    return (G.mustDealAbsent(g) ? 8 : this.state.settings.pauseSeconds) * 1000;
   }
 
   playBot(p) {
@@ -214,7 +236,7 @@ export class Table {
       const p = g.seats[g.toAct];
       times.push(p.leaving ? this.now() : p.bot ? s.botAt : this.turnLimit(p));
     } else if (s.running && !g.champion && G.readyPlayers(g).length >= 2) {
-      times.push(s.nextHandAt || this.now());
+      if (!this.waitingFor().length) times.push(s.nextHandAt || this.now());
     }
     return times.length ? Math.min(...times) : null;
   }
@@ -233,6 +255,7 @@ export class Table {
       ...view,
       running: s.running,
       ownerId: s.ownerId,
+      waitingFor: this.waitingFor(),
       turnSeconds: s.settings.turnSeconds,
       timeLeft: G.isPlaying(s.game) ? Math.max(0, s.deadline - now) : 0,
       nextHandIn: s.nextHandAt ? Math.max(0, s.nextHandAt - now) : 0,

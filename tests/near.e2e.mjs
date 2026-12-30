@@ -80,7 +80,8 @@ const limit = Date.now() + 60000;
 const play = async (page, i) => {
   while (!champion && Date.now() < limit) {
     const r = await page.evaluate((bold) => {
-      const call = document.getElementById('callBtn');
+      document.getElementById('nextBtn')?.click();
+        const call = document.getElementById('callBtn');
       const shown = !!document.querySelector('.banner.on');
       if (call && !call.disabled) {
         const all = [...document.querySelectorAll('[data-to]')].at(-1);

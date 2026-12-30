@@ -86,6 +86,12 @@ export function openGuide(currentCategory = -1) {
       <li><span class="act raise">Tố lên 40</span><span>Đặt cao hơn. Người khác phải theo, tố lại hoặc bỏ.</span></li>
       <li><span class="act raise">Tất tay</span><span>Đặt hết chip rồi chờ lật bài, không phải quyết định gì nữa.</span></li>
     </ul>
+    <h3>Khi ván kết thúc</h3>
+    <ul class="g-moves">
+      <li><span class="act fold">Cho xem bài</span><span>Lật 2 lá của bạn cho cả bàn xem. Người thắng lúc lật bài thì máy lật sẵn.</span></li>
+      <li><span class="act fold">Úp bài</span><span>Giữ kín, không ai biết bạn cầm gì.</span></li>
+      <li><span class="act raise">Ván mới</span><span>Mọi người cùng bấm thì mới chia ván tiếp. Chủ bàn có nút "Chia luôn" nếu ai đó bận.</span></li>
+    </ul>
     <h3>Tay bài mạnh tới yếu</h3>
     <ul class="ranks">${handRowsHtml(currentCategory)}</ul>
     <p class="hint">Trùng loại thì so số lớn hơn, rồi so lá lẻ. Chất ♠ ♥ ♦ ♣ ngang nhau. A lớn nhất, cũng dùng được trong sảnh A 2 3 4 5.</p>

@@ -19,7 +19,8 @@ const taps = async () => {
   await page.tap('#soloBtn');
   const done = {};
   while (!done.raise || !done.foldAsk) {
-    await page.waitForSelector('#callBtn:enabled', { timeout: 60000 });
+    await page.waitForSelector('#callBtn:enabled, #nextBtn', { timeout: 60000 });
+    if (await page.locator('#nextBtn').count()) { await wait(500); await page.tap('#nextBtn').catch(() => {}); await wait(900); continue; }
     await wait(450);
     const free = /Xem/.test(await page.textContent('#callBtn'));
     if (!done.raise && await page.locator('#raiseBtn').count()) {

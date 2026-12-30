@@ -12,6 +12,7 @@ const until = async (check, label, ms = 60000) => {
   while (!check()) { if (Date.now() > end) throw new Error(`quá giờ: ${label}`); await sleep(5); }
 };
 const autoPlay = (v, send) => {
+  if (v.waitingFor.includes(v.seats[v.mySeat]?.id)) send({ t: 'ready' });
   if (!v.legal) return;
   const l = v.legal;
   const r = Math.random();
@@ -51,6 +52,7 @@ for (const [label, options] of [['mạng êm', {}], ['mạng trễ, mất 15% g�
       s.host.local({ t: 'start' });
       const played = new Set();
       const play = setInterval(() => {
+        if (s.hostView.waitingFor.length) s.host.local({ t: 'ready' });
         if (s.hostView.legal && !played.has(s.hostView.turnNo)) { played.add(s.hostView.turnNo); autoPlay(s.hostView, (m) => s.host.local(m)); }
         s.clients.forEach((c, i) => s.views[i] && autoPlay(s.views[i], (m) => c.send(m)));
       }, 15);
@@ -81,6 +83,7 @@ test('người mất mạng bị xử lý hết giờ, ván vẫn đi tiếp', a
     s.clients[1].tick = () => {};
     s.clients[1].send = async () => {};
     const play = setInterval(() => {
+      if (s.hostView.waitingFor.length) s.host.local({ t: 'ready' });
       if (s.hostView.legal) s.host.local({ t: 'act', turn: s.hostView.turnNo, action: s.hostView.legal.canCheck ? { type: 'check' } : { type: 'call' } });
       if (s.views[0]) autoPlay({ ...s.views[0], legal: s.views[0].legal && { ...s.views[0].legal, canRaise: false } }, (m) => s.clients[0].send(m));
     }, 10);

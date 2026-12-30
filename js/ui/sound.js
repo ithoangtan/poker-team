@@ -144,10 +144,11 @@ export function soundsBetween(before, view) {
     const after = 0.5 + Math.max(0, opened) * 0.35;
     if (view.champion) add('champion', after);
     else if (mine && view.result?.gains[mine.id]) add('win', after);
-    else if (mine && view.result?.hands[mine.id]) add('lose', after);
+    else if (mine?.inHand && !mine.folded) add('lose', after);
     else add('pot', after);
   }
   if (view.legal && view.turnNo !== before.turnNo) add('turn', newHand ? 0.6 : 0.3 + Math.max(0, opened) * 0.35);
+  if (!finished && view.seats.some((p, i) => p?.shown && p.id === before.seats[i]?.id && !before.seats[i].shown)) add('flip');
   if (view.seats.some((p, i) => p?.emote && p.emote !== before.seats[i]?.emote)) add('pop');
   if (view.seats.some((p, i) => p && p.id !== before.seats[i]?.id && !p.bot)) add('join');
   return list;

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Poker Team</title>
+<meta name="description" content="Bàn poker Texas Hold'em tiếng Việt cho team, chơi bằng chip ảo, có chỉ cách chơi ngay trong ván.">
+<meta property="og:title" content="Poker Team: vào bàn chơi cùng mình">
+<meta property="og:description" content="Poker tiếng Việt, chip ảo, chưa biết chơi vẫn vào được vì có chỉ từng nước.">
+<meta name="theme-color" content="#1b0f12">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="lobby" class="lobby" hidden>
+  <div class="lobby-art" aria-hidden="true"><i class="fan f1">A♠</i><i class="fan f2">K♥</i><i class="fan f3">Q♣</i></div>
+  <h1>Poker Team</h1>
+  <p class="lead">Texas Hold'em bằng chip ảo. Chưa biết chơi cũng vào được, trong ván có chỉ từng nước.</p>
+  <form id="lobbyForm" class="panel" autocomplete="off">
+    <label class="field">Tên của bạn<input id="nameInput" maxlength="14" required placeholder="Ví dụ: Minh"></label>
+    <div class="field"><span id="avatarLabel">Chọn hình</span><div id="avatars" class="avatars" role="radiogroup" aria-labelledby="avatarLabel"></div></div>
+    <div id="joinBox" hidden>
+      <button class="btn primary wide" id="joinBtn" type="submit">Vào bàn <b id="joinCode"></b></button>
+      <button class="btn ghost wide" id="notThisRoom" type="button">Không vào bàn này</button>
+    </div>
+    <div id="createBox">
+      <details class="settings">
+        <summary>Cài đặt bàn</summary>
+        <label class="field row">Độ dài trận<select id="setLength">
+          <option value="1000,20,8">Vừa: 1000 chip, mù 20</option>
+          <option value="500,50,5">Nhanh: 500 chip, mù 50</option>
+          <option value="2000,20,12">Dài: 2000 chip, mù 20</option>
+        </select></label>
+        <label class="field row">Thời gian mỗi lượt<select id="setTurn">
+          <option value="45">45 giây</option><option value="25">25 giây</option><option value="90">90 giây</option>
+        </select></label>
+      </details>
+      <button class="btn primary wide" id="createBtn" type="submit">Tạo bàn mời team</button>
+      <button class="btn wide" id="soloBtn" type="button">Tập chơi với máy</button>
+      <div class="code-row"><input id="codeInput" maxlength="8" placeholder="Có mã bàn? Nhập ở đây" aria-label="Mã bàn"><button class="btn" id="codeBtn" type="button">Vào</button></div>
+    </div>
+    <button class="btn ghost wide" type="button" data-guide>Xem luật chơi</button>
+  </form>
+</main>
+
+<main id="room" class="room" hidden>
+  <header class="bar">
+    <button class="btn small" id="leaveBtn">Rời bàn</button>
+    <button class="btn small code" id="shareBtn"></button>
+    <span class="info" id="blindInfo"></span>
+    <span class="spacer"></span>
+    <button class="btn small icon" id="soundBtn" aria-label="Âm thanh"></button>
+    <button class="btn small" id="coachBtn" aria-pressed="true">Chỉ cách chơi</button>
+    <button class="btn small" data-guide>Luật</button>
+  </header>
+  <div class="notice" id="notice" role="status" hidden></div>
+  <section class="stage" id="stage" aria-label="Bàn chơi">
+    <div class="scene"><div class="table3d"><div class="rim"></div><div class="felt"><svg viewBox="-100 -100 200 200" id="motif" aria-hidden="true"></svg></div></div></div>
+    <div class="center">
+      <div class="pot" id="pot"></div>
+      <div class="board" id="board" aria-label="Bài chung"></div>
+      <div class="banner" id="banner" role="status"></div>
+    </div>
+    <div id="seats"></div>
+  </section>
+  <aside class="coach" id="coach" aria-label="Chỉ cách chơi"></aside>
+  <footer class="actions" id="actions"></footer>
+</main>
+
+<dialog id="guide" class="dialog"><div id="guideBody"></div></dialog>
+<dialog id="ask" class="dialog small"><p id="askText"></p><div class="ask-row"><button class="btn" id="askNo">Ở lại</button><button class="btn primary" id="askYes">Đồng ý</button></div></dialog>
+<div id="toast" class="toast" role="status"></div>
+<script src="vendor/mqtt.min.js"></script>
+<script type="module" src="js/ui/app.js"></script>
+</body>
+</html>

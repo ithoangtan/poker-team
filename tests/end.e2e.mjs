@@ -61,6 +61,7 @@ await pages[1].click('#nextBtn');
 await pages[2].click('#nextBtn');
 await host.waitForFunction(() => /Ván 2/.test(document.getElementById('blindInfo').textContent), null, { timeout: 8000 });
 report.đủNgườiBấm = await hand(host);
+await Promise.all(pages.map((p) => p.waitForFunction(() => /Ván 2/.test(document.getElementById('blindInfo').textContent), null, { timeout: 12000 })));
 await checkDown();
 await wait(900);
 await host.click('#nextBtn');

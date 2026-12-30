@@ -118,3 +118,21 @@ test('người cùng bàn không giải mã được bài của người khác',
     assert.ok(sealed > 0);
   } finally { clearInterval(s.timer); }
 });
+
+test('bấm Ván mới bị rớt gói tin thì tự gửi lại', async () => {
+  let losing = false;
+  const s = await setup(1, memoryRelayHub({ drop: () => losing }));
+  try {
+    await until(() => s.hostView?.seats.filter(Boolean).length === 2, 'đủ người');
+    s.host.local({ t: 'start' });
+    await until(() => s.views[0]?.handNo === 1 && s.views[0].street === 'preflop', 'chia bài');
+    const folding = setInterval(() => { if (s.hostView.legal) s.host.local({ t: 'act', turn: s.hostView.turnNo, action: { type: 'fold' } }); else if (s.views[0].legal) s.clients[0].send({ t: 'act', turn: s.views[0].turnNo, action: { type: 'fold' } }); }, 10);
+    await until(() => s.views[0].street === 'showdown', 'hết ván');
+    clearInterval(folding);
+    losing = true;
+    s.clients[0].send({ t: 'ready' });
+    await sleep(20);
+    losing = false;
+    await until(() => s.hostView.seats.find((p) => p?.name === 'Bạn 0').ready, 'chủ bàn nhận được', 5000);
+  } finally { clearInterval(s.timer); }
+});

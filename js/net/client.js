@@ -1,10 +1,19 @@
 import { makeAnswer, readSignal } from './rtc.js';
 import { digest, open, seal, sharedKey } from './crypto.js';
 
+const ARRIVED = {
+  act: (view, me, message) => message.turn !== view.turnNo,
+  ready: (view, me) => view.street !== 'showdown' || !me || me.ready,
+  show: (view, me) => view.street !== 'showdown' || !me || me.shown,
+  muck: (view, me) => view.street !== 'showdown' || !me || me.mucked || me.shown,
+  rebuy: (view, me) => !me || me.chips > 0,
+};
+
 export class RelayGuest {
   constructor({ identity, secrets, relay, name, avatar, onView, onFull = () => {}, now = Date.now }) {
     Object.assign(this, { identity, secrets, relay, name, avatar, onView, onFull, now });
     this.key = null;
+    this.pending = new Map();
     this.lastSeq = 0;
     this.lastViewAt = 0;
     this.lastBeat = 0;
@@ -49,7 +58,7 @@ export class RelayGuest {
     if (view.toAct !== view.mySeat || view.mySeat < 0) view.legal = null;
     this.seated = view.mySeat >= 0;
     if (this.seated) this.wantsSeat = false;
-    if (this.pending && this.pending.message.turn !== view.turnNo) this.pending = null;
+    for (const [type, { message }] of this.pending) if (ARRIVED[type](view, view.seats[view.mySeat], message)) this.pending.delete(type);
     this.onView(view);
   }
 
@@ -58,7 +67,7 @@ export class RelayGuest {
   }
 
   async send(message) {
-    if (message.t === 'act') this.pending = { message, at: this.now(), tries: 0 };
+    if (ARRIVED[message.t]) this.pending.set(message.t, { message, at: this.now(), tries: 0 });
     if (!this.key) return;
     const d = await seal(this.key, message);
     this.relay.publish(`${this.secrets.base}/h`, await seal(this.secrets.key, { k: 'c', id: this.identity.id, d }));
@@ -71,13 +80,14 @@ export class RelayGuest {
 
   tick() {
     const now = this.now();
-    if (this.pending && now - this.pending.at > 1300) {
-      const { message, tries } = this.pending;
-      if (tries >= 6) this.pending = null;
-      else {
-        this.send(message);
-        this.pending = { message, at: now, tries: tries + 1 };
+    for (const [type, waiting] of this.pending) {
+      if (now - waiting.at <= 1300) continue;
+      if (waiting.tries >= 6) {
+        this.pending.delete(type);
+        continue;
       }
+      this.send(waiting.message);
+      this.pending.set(type, { message: waiting.message, at: now, tries: waiting.tries + 1 });
     }
     const interval = this.seated ? 4000 : 1500;
     if (now - this.lastBeat < interval) return;

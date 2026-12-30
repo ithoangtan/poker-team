@@ -1,4 +1,4 @@
-import { $, cardHtml, escapeHtml, money } from './parts.js';
+import { $, cardHtml, escapeHtml, money, skullHtml } from './parts.js';
 import { shortName } from './coach-panel.js';
 
 const ROUNDS = ['Vòng 1', 'Flop', 'Turn', 'River'];
@@ -64,7 +64,7 @@ function totalsHtml(view, entries) {
     }
   }
   const rows = [...totals].sort((a, b) => b[1].net - a[1].net).map(([id, t]) => `<li class="${id === myId ? 'mine' : ''}">
-    <span class="h-name"><b>${id === myId ? 'Bạn' : escapeHtml(t.name)}</b><small>thắng ${t.wins}/${t.hands} ván</small></span>
+    <span class="h-name"><b>${id === myId ? 'Bạn' : escapeHtml(t.name)} ${skullHtml(view.seats.find((p) => p?.id === id)?.rebuys)}</b><small>thắng ${t.wins}/${t.hands} ván</small></span>
     <span class="h-paid"><small>đã bỏ</small>${money(t.paid)}</span>
     <span class="h-net ${toneOf(t.net)}"><small>${labelOf(t.net)}</small>${signed(t.net)}</span></li>`).join('');
   const since = played[0].no > 1 ? `từ ván ${played[0].no}` : `${played.length} ván`;

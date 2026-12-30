@@ -185,3 +185,18 @@ test('lịch sử: số chip bỏ ra và lời lỗ khớp, không lộ bài ng�
   assert.equal(kept.length, 1);
   if (loser) assert.equal(kept[0].players.find((p) => p.id === loser).cards.length, 2);
 });
+
+test('mỗi lần nhận lại chip thêm một đầu lâu, ai cũng thấy, trận mới thì về 0', () => {
+  const w = world(['an', 'binh']);
+  const g = w.table.game;
+  const skulls = (viewer) => w.table.viewOf(viewer).seats.find((p) => p?.id === 'binh').rebuys;
+  assert.equal(w.table.handle('binh', { t: 'rebuy' }), false);
+  for (const n of [1, 2]) {
+    g.seats[G.seatOf(g, 'binh')].chips = 0;
+    assert.ok(w.table.handle('binh', { t: 'rebuy' }));
+    assert.equal(skulls('an'), n);
+    assert.equal(skulls('nguoi-xem'), n);
+  }
+  G.restartMatch(g);
+  assert.equal(skulls('an'), 0);
+});

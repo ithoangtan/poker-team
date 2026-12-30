@@ -58,7 +58,7 @@ const actor = async (page, i) => {
           acted = true;
         }
         return { leak, hand, acted, board: [...document.querySelectorAll('#board [data-card]')].map((c) => c.dataset.card).join(), champ: /vô địch/.test(document.getElementById('banner').textContent) };
-      }, { allIn: mode === 'match' ? 0.4 : 0.02 });
+      }, { allIn: ['match', 'skull'].includes(mode) ? 0.4 : 0.02 });
       if (r.leak) leaks++;
       if (r.hand) hands.add(Number(r.hand));
       if (r.champ) champion = true;
@@ -95,6 +95,14 @@ const final = await Promise.all(players.map((p) => p.evaluate(() => ({ banner: d
 await Promise.all(players.map((p, i) => p.screenshot({ path: `tests/shots/${mode}-final-${i}.png` })));
 console.log(`[${mode}]`, JSON.stringify({ vôĐịch: champion, sốVán: Math.max(...hands), lộBài: leaks, reloads, lỗi: errors.slice(0, 5) }));
 final.forEach((f, i) => console.log(`[${mode}] ${names[i]}:`, JSON.stringify(f)));
+if (champion && mode === 'skull') {
+  const broke = [];
+  for (const [i, p] of players.entries()) if (await p.locator('#rebuyBtn').count()) broke.push(i);
+  await players[broke[0]].click('#rebuyBtn');
+  await wait(3500);
+  for (const [i, p] of players.entries()) console.log(`[skull] ${names[broke[0]]} nhận lại chip, ${names[i]} thấy:`, await p.locator('.plate .title').allInnerTexts());
+  await Promise.all(players.map((p, i) => p.screenshot({ path: `tests/shots/skull-${i}.png` })));
+}
 if (champion && mode === 'match') {
   await host.click('#againBtn');
   await guests[0].waitForFunction(() => /Ván 1 /.test(document.getElementById('blindInfo').textContent), null, { timeout: 15000 });

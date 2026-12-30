@@ -12,6 +12,8 @@ export function cardHtml(card, extra = '') {
   return `<span class="card ${red} ${extra}" data-card="${card}" aria-label="${RANKS[rankOf(card)]} ${['bích', 'cơ', 'rô', 'chuồn'][suit]}"><b>${RANKS[rankOf(card)]}</b><i>${SUITS[suit]}</i></span>`;
 }
 
+export const skullHtml = (count) => (count ? `<i class="skull" title="Đã nhận lại chip ${count} lần" aria-label="Đã nhận lại chip ${count} lần">${count}💀</i>` : '');
+
 export function chipStack(amount, bigBlind) {
   const height = Math.max(1, Math.min(7, Math.round(Math.log2(amount / bigBlind + 1) * 1.8)));
   return `<span class="stack">${Array.from({ length: height }, (_, i) => `<i style="--n:${i}" class="c${(height - i) % 3}"></i>`).join('')}</span>`;

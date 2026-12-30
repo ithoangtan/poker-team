@@ -19,6 +19,7 @@ const TERMS = [
   ['Hũ', 'Tổng chip mọi người đã bỏ ra trong ván.'],
   ['Mù nhỏ, mù lớn', 'Tiền bắt buộc hai người phải đặt trước khi chia bài, xoay vòng mỗi ván.'],
   ['D (nút chia)', 'Đánh dấu người chia bài. Người ngồi sau nút D đi trước.'],
+  ['Đầu lâu 💀', 'Số lần một người hết chip rồi bấm nhận lại chip trong trận này. Ví dụ 2💀 là đã nhận lại 2 lần.'],
   ['Hũ phụ', 'Người tất tay với ít chip chỉ thắng được phần chip tương ứng. Phần dư thành hũ phụ cho những người còn lại.'],
 ];
 

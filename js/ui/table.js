@@ -1,4 +1,4 @@
-import { cardHtml, chipStack, escapeHtml, money, AVATARS, $ } from './parts.js';
+import { cardHtml, skullHtml, chipStack, escapeHtml, money, AVATARS, $ } from './parts.js';
 import { handOf, shortName, shortResult } from './coach-panel.js';
 
 const seatNodes = new Map();
@@ -105,7 +105,7 @@ function seatHtml(view, p, i, handlers) {
   return `
     <div class="hand">${cards}</div>
     <div class="who"><span class="ring"></span><span class="face">${AVATARS[p.avatar % AVATARS.length]}</span></div>
-    <div class="plate"><b>${mine ? 'Bạn' : escapeHtml(p.name)}</b><span>${out ? 'Hết chip' : p.allIn && p.chips === 0 ? 'Tất tay' : money(p.chips)}</span>
+    <div class="plate"><div class="title"><b>${mine ? 'Bạn' : escapeHtml(p.name)}</b>${skullHtml(p.rebuys)}</div><span>${out ? 'Hết chip' : p.allIn && p.chips === 0 ? 'Tất tay' : money(p.chips)}</span>
       ${paid ? `<em class="paid ${paid.length > 12 ? 'tight' : ''}">${paid}</em>` : ''}
       ${tag ? `<em class="${tagTone} ${tag.length > 12 ? 'tight' : ''}">${escapeHtml(tag)}</em>` : ''}
       ${view.button === i && view.handNo ? '<i class="dealer" title="Nút chia bài">D</i>' : ''}

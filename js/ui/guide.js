@@ -23,13 +23,13 @@ const TERMS = [
 ];
 
 const MARKS = [
-  [67, 29.4, 'Hũ', 'Tổng chip đang tranh nhau. Thắng ván là lấy hết.'],
-  [30, 36.5, 'Bài chung', 'Ai cũng dùng được. Mở dần tới đủ 5 lá.'],
-  [36, 55, 'Bài của bạn', '2 lá riêng, chỉ mình bạn thấy.'],
-  [38, 65, 'Chip của bạn', 'Số chip còn lại. Vòng vàng quanh hình là thời gian còn lại của lượt.'],
-  [2, 68.4, 'Chỉ cách chơi', 'Bạn đang có bài gì, dễ thắng cỡ nào, nên đi nước nào và vì sao.'],
-  [2, 79.4, 'Mức cược', 'Chọn nhanh hoặc kéo thanh trượt trước khi bấm nút vàng.'],
-  [2, 91.4, 'Ba nút hành động', 'Bỏ bài, Theo (hoặc Xem), Tố. Chỉ hiện khi tới lượt bạn.'],
+  [66, 39.2, 'Hũ', 'Tổng chip đang tranh nhau. Thắng ván là lấy hết.'],
+  [30, 31.8, 'Bài chung', 'Ai cũng dùng được. Mở dần tới đủ 5 lá.'],
+  [77, 69, 'Bài của bạn', '2 lá riêng, chỉ mình bạn thấy.'],
+  [23, 72.5, 'Chip của bạn', 'Số chip còn lại. Vòng vàng quanh hình là thời gian còn lại của lượt.'],
+  [2.5, 76.5, 'Chỉ cách chơi', 'Bạn đang có bài gì, dễ thắng cỡ nào, nên đi nước nào và vì sao. Tắt mở bằng nút "Gợi ý".'],
+  [2.5, 90, 'Các nút hành động', 'Bỏ bài, Theo (hoặc Xem), Tố. Chỉ hiện khi tới lượt bạn.'],
+  [97, 90, 'Tố', 'Bấm một lần để chọn mức cược, bấm lần nữa để đặt.'],
 ];
 
 const MINE = 'Ks Kh';
@@ -72,7 +72,7 @@ export function openGuide(currentCategory = -1) {
     <p>Mục tiêu: giành chip trong hũ. Có 2 cách: có tay bài mạnh nhất khi lật bài, hoặc cược để mọi người khác bỏ bài.</p>
     <h3>Màn hình chơi có gì</h3>
     <div class="g-screen">
-      <div class="g-shot"><img src="img/ban-choi.jpg" width="780" height="1560" alt="Ảnh bàn chơi trên điện thoại, đánh số từ 1 tới 7">
+      <div class="g-shot"><img src="img/ban-choi.jpg" width="780" height="1400" alt="Ảnh bàn chơi trên điện thoại, đánh số từ 1 tới 7">
         ${MARKS.map(([x, y], i) => `<span class="g-mark" style="left:${x}%;top:${y}%">${i + 1}</span>`).join('')}</div>
       <ol class="g-legend">${MARKS.map(([, , name, note], i) => `<li><span class="g-mark">${i + 1}</span><span><b>${name}.</b> ${note}</span></li>`).join('')}</ol>
     </div>

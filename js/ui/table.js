@@ -16,22 +16,56 @@ export function drawMotif() {
   $('motif').innerHTML = `<polygon points="${star}" fill="currentColor"/>${ring(36, '0')}${ring(42, '2 3', 5)}${ring(48, '0')}${ring(58, '7 4', 3)}${ring(66, '0')}${ring(76, '1 4', 6)}${ring(84, '0', 1.4)}`;
 }
 
+const SIDES = { 1: [0, 1, 0], 2: [1, 0, 1], 3: [1, 1, 1], 4: [2, 0, 2], 5: [2, 1, 2], 6: [3, 0, 3], 7: [3, 1, 3] };
+
+function columnRows(count, height) {
+  if (count === 1) return [height * 0.4];
+  if (count === 2) return [height * 0.66, height * 0.27];
+  return [height - 52, (height - 2) / 2, 50];
+}
+
+function placeInColumns(order, { width, height }) {
+  const me = { x: width / 2, y: height - 46, bet: [width / 2, height - 104] };
+  const [left, top, right] = SIDES[order.length - 1] ?? [0, 0, 0];
+  const edge = 37;
+  const side = (rows, x, inward) => rows.map((y) => ({ x, y, bet: [x + inward * 46, y - 6] }));
+  const spots = [me,
+    ...side(columnRows(left, height).slice(0, left), edge, 1),
+    ...(top ? [{ x: width / 2, y: 46, bet: [width / 2 + 50, 40] }] : []),
+    ...side(columnRows(right, height).slice(0, right), width - edge, -1).reverse()];
+  return new Map(order.map((seat, i) => [seat, spots[i]]));
+}
+
+function placeOnEllipse(order, { width, height }) {
+  const portrait = width < height * 1.15;
+  const [rx, ry, cy] = portrait ? [38, 34, 48] : [41, 35, 47];
+  const at = (x, y) => [(x * width) / 100, (y * height) / 100];
+  return new Map(order.map((seat, i) => {
+    let angle = Math.PI / 2 + (i * 2 * Math.PI) / order.length;
+    angle += Math.sin(2 * (angle - Math.PI / 2)) * (portrait ? 0.14 : -0.16);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const x = 50 + rx * cos;
+    const y = cy + ry * sin;
+    const shift = Math.abs(cos) < 0.35 && sin < 0 ? 10 : 0;
+    const drop = portrait && Math.abs(sin) < 0.35 ? 9 : 0;
+    const [px, py] = at(x, y);
+    return [seat, { x: px, y: py, bet: at(50 + (x - 50) * 0.56 + shift, 47 + (y - 47) * (sin > 0.8 ? 0.5 : 0.56) + drop) }];
+  }));
+}
+
 function placeSeats(view) {
   const taken = view.seats.map((p, i) => (p ? i : -1)).filter((i) => i >= 0);
   const start = Math.max(0, taken.indexOf(view.mySeat));
   const order = [...taken.slice(start), ...taken.slice(0, start)];
-  const stage = $('stage').getBoundingClientRect();
-  const portrait = stage.width < stage.height * 1.15;
-  const short = stage.height < 340;
-  const [rx, ry, cy] = portrait ? [38, 35, 49] : short ? [39, 30, 47] : [41, 36, 48];
-  return new Map(order.map((seat, i) => {
-    let angle = Math.PI / 2 + (i * 2 * Math.PI) / order.length;
-    if (!portrait) angle -= Math.sin(2 * (angle - Math.PI / 2)) * 0.16;
-    else angle += Math.sin(2 * (angle - Math.PI / 2)) * 0.14;
-    const cos = Math.cos(angle);
-    const wide = portrait ? Math.sign(cos) * Math.abs(cos) ** 0.5 : cos;
-    return [seat, { x: 50 + rx * (Math.abs(cos) < 0.01 ? 0 : wide), betDrop: portrait && Math.abs(Math.sin(angle)) < 0.35 ? 9 : 0, betShift: Math.abs(cos) < 0.35 && Math.sin(angle) < 0 ? (portrait ? 23 : 10) : 0, y: cy + ry * Math.sin(angle), cos: Math.cos(angle), sin: Math.sin(angle) }];
-  }));
+  const stage = $('stage');
+  const size = { width: stage.clientWidth, height: stage.clientHeight };
+  const compact = size.width < 700;
+  stage.classList.toggle('compact', compact);
+  if (compact) stage.style.setProperty('--cw', `${Math.max(30, Math.min(50, Math.floor((size.width - 172) / 5)))}px`);
+  else stage.style.removeProperty('--cw');
+  stage.style.setProperty('--mine', `${Math.max(42, Math.min(56, Math.floor((size.width - 236) / 2)))}px`);
+  return compact ? placeInColumns(order, size) : placeOnEllipse(order, size);
 }
 
 function seatHtml(view, p, i, handlers) {
@@ -82,8 +116,10 @@ export function renderTable(view, handlers) {
     }
     node.seat.className = ['seat', seat === view.mySeat && 'me', view.toAct === seat && 'turn', p.folded && 'folded',
       (!p.online || p.away || (!p.inHand && view.handNo > 0)) && 'idle', view.result?.gains[p.id] && 'winner',
-      newHand && 'deal', view.street === 'showdown' && view.result?.hands[p.id] && 'shown', place.sin < -0.3 && 'top'].filter(Boolean).join(' ');
-    node.seat.style.cssText = `left:${place.x}%;top:${place.y}%;z-index:${Math.round(place.y)}`;
+      newHand && 'deal', p.emote && 'talking', view.street === 'showdown' && view.result?.hands[p.id] && 'shown'].filter(Boolean).join(' ');
+    node.seat.style.left = `${place.x}px`;
+    node.seat.style.top = `${place.y}px`;
+    node.seat.style.zIndex = Math.round((place.y / $('stage').clientHeight) * 100);
     const betHtml = p.bet ? `${chipStack(p.bet, view.bigBlind)}<b>${money(p.bet)}</b>` : '';
     if (betHtml !== node.betHtml) {
       node.bet.innerHTML = betHtml;
@@ -91,7 +127,7 @@ export function renderTable(view, handlers) {
       if (betHtml && previous) sound.play('chip');
     }
     node.bet.className = 'bet';
-    node.bet.style.cssText = `left:${50 + (place.x - 50) * 0.56 + place.betShift}%;top:${47 + (place.y - 47) * (place.sin > 0.8 ? 0.5 : 0.56) + place.betDrop}%`;
+    [node.bet.style.left, node.bet.style.top] = place.bet.map((n) => `${n}px`);
   }
   renderBoard(view, newHand);
   $('pot').innerHTML = view.pot ? `${chipStack(view.pot, view.bigBlind)}<span>Hũ <b>${money(view.pot)}</b></span>` : '';

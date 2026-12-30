@@ -46,11 +46,18 @@ export const sound = {
     this.on = !this.on;
     localStorage.setItem('poker.sound', this.on ? 'on' : 'off');
   },
+  unlock() {
+    if (!this.on) return;
+    try {
+      audio ??= new AudioContext();
+      if (audio.state !== 'running') audio.resume();
+    } catch { this.on = false; }
+  },
   play(kind) {
     if (!this.on) return;
     try {
       audio ??= new AudioContext();
-      if (audio.state === 'suspended') return void audio.resume();
+      if (audio.state !== 'running') return void audio.resume();
       const notes = { turn: [660, 880], chip: [1400], card: [320], win: [523, 659, 784, 1047] }[kind];
       notes.forEach((frequency, i) => {
         const at = audio.currentTime + i * 0.09;

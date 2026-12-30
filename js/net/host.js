@@ -4,6 +4,7 @@ import { makeOffer, readSignal } from './rtc.js';
 import { Table } from './table.js';
 
 const HEARD_MS = 16000;
+const ASLEEP_MS = 5000;
 
 export class Host {
   constructor({ myId, saved, settings, onView, onSave = () => {}, now = Date.now, random = Math.random }) {
@@ -38,11 +39,21 @@ export class Host {
 
   tick() {
     const now = this.now();
+    const slept = now - (this.lastTick ?? now);
+    this.lastTick = now;
+    if (slept > ASLEEP_MS) this.forgive(slept);
     if (this.table.tick()) this.changed();
     else if (now - this.lastSent > 4000 || (this.echoAt && now >= this.echoAt)) {
       this.echoAt = 0;
       this.broadcast();
     }
+  }
+
+  forgive(slept) {
+    this.table.skipTime(slept);
+    for (const [id, at] of this.lastSeen) if (at) this.lastSeen.set(id, at + slept);
+    this.openedAt += slept;
+    this.lastSent = 0;
   }
 
   changed() {

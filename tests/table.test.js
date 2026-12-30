@@ -62,3 +62,24 @@ test('không ai online thì dừng, có người lại thì chạy tiếp', () =
 test('cài đặt lạ bị ép về mức hợp lệ', () => {
   assert.deepEqual(cleanSettings({ startChips: -5, bigBlind: 'x', turnSeconds: 1e9, growEvery: null }), { bigBlind: 20, startChips: 100, growEvery: 0, turnSeconds: 600, pauseSeconds: 7 });
 });
+
+test('máy chủ bàn ngủ 2 phút rồi mở lại: không ai bị bỏ bài oan', async () => {
+  const { Host } = await import('../js/net/host.js');
+  let now = 1e6;
+  let view = null;
+  const host = new Host({ myId: 'an', settings: { turnSeconds: 45 }, now: () => now, onView: (v) => { view = v; } });
+  host.sitDown({ name: 'An', avatar: 0 });
+  host.hear('binh', { t: 'join', name: 'Bình', avatar: 1 });
+  host.local({ t: 'start' });
+  for (let i = 0; i < 8; i++) { now += 250; host.hear('binh', { t: 'ping' }); host.tick(); }
+  assert.equal(view.street, 'preflop');
+  const turn = view.turnNo;
+  now += 120000;
+  host.tick();
+  assert.equal(view.turnNo, turn);
+  assert.ok(view.seats.filter(Boolean).every((p) => p.online && !p.folded));
+  const again = new Host({ myId: 'an', saved: JSON.parse(JSON.stringify(host.table.state)), now: () => now + 3e6, onView: (v) => { view = v; } });
+  again.tick();
+  assert.equal(view.turnNo, turn);
+  assert.ok(view.timeLeft > 40000);
+});

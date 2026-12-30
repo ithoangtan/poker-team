@@ -49,11 +49,11 @@ export function coachHtml(view, analysis) {
   const [title, note] = STREETS[view.street];
   if (!analysis) return `<p><b>${title}.</b> Bạn không tham gia ván này nữa, xem mọi người chơi tiếp nhé.</p>`;
   const win = Math.round(analysis.equity * 100);
-  const facts = `<div class="facts"><span class="hold">Bài của bạn: <b>${analysis.holding}</b></span>
-    <span class="meter" title="Ước tính khi đối thủ cầm bài ngẫu nhiên"><span style="width:${win}%"></span></span><span class="win">thắng ~${win}%</span></div>
-    ${analysis.draws.length ? `<p class="draw">Đang chờ: ${analysis.draws.join('; ')}.</p>` : ''}`;
-  if (!analysis.move) return `${facts}<p><b>${title}.</b> ${note}</p>`;
-  return `${facts}<p class="advice"><b>Gợi ý: ${moveName(view, analysis)}.</b> ${reason(view, analysis)}</p>`;
+  const facts = `<div class="facts"><span class="hold"><span class="long">Bài của bạn: </span><b>${analysis.holding}</b></span>
+    <span class="meter" title="Ước tính khi đối thủ cầm bài ngẫu nhiên"><span style="width:${win}%"></span></span><span class="win">thắng ~${win}%</span></div>`;
+  const draws = analysis.draws.length ? `<p class="draw">Đang chờ: ${analysis.draws.join('; ')}.</p>` : '';
+  if (!analysis.move) return `${facts}<p><b>${title}.</b> ${note}</p>${draws}`;
+  return `${facts}<p class="advice"><b>Gợi ý: ${moveName(view, analysis)}.</b> ${reason(view, analysis)}</p>${draws}`;
 }
 
 export function shortResult(view) {

@@ -1,4 +1,4 @@
-const CACHE = 'poker-a299ba3ab07a';
+const CACHE = 'poker-88f10a564291';
 const FILES = [
   "./",
   "app.webmanifest",

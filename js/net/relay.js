@@ -35,6 +35,9 @@ export function connectRelay(mqtt, { onStatus = () => {}, brokers = BROKERS } = 
       for (const client of clients) if (client.connected) client.subscribe(topic);
     },
     connectedCount: () => clients.filter((c) => c.connected).length,
+    wake() {
+      for (const client of clients) client.end(true, {}, () => client.reconnect());
+    },
     close() { for (const client of clients) client.end(true); },
   };
 }

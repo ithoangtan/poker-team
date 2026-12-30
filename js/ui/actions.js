@@ -1,4 +1,6 @@
-import { $, money } from './parts.js';
+import { $, confirmBox, money } from './parts.js';
+
+const needsSheet = () => matchMedia('(max-width: 640px)').matches;
 
 let shownKey = '';
 export const resetActions = () => { shownKey = ''; };
@@ -15,6 +17,7 @@ export function renderActions(view, { isHost, send, share }) {
   shownKey = key;
   const root = $('actions');
   root.classList.toggle('my-turn', Boolean(view.legal));
+  root.classList.remove('raising', 'talk');
   if (view.legal) return renderTurn(root, view, send);
   if (!me) {
     root.innerHTML = '<p class="status">Bạn đang xem. Bàn tối đa 8 người.</p>';
@@ -26,16 +29,17 @@ export function renderActions(view, { isHost, send, share }) {
   } else if (waitingStart) {
     const enough = seated.length >= 2;
     root.innerHTML = isHost
-      ? `<button class="btn" id="inviteBtn">Mời team</button><button class="btn" id="botBtn" ${seated.length >= 8 ? 'disabled' : ''}>Thêm máy</button>
+      ? `<button class="btn" id="inviteBtn">Mời</button><button class="btn" id="botBtn" ${seated.length >= 8 ? 'disabled' : ''}>Thêm máy</button>
          <button class="btn primary grow" id="startBtn" ${enough ? '' : 'disabled'}>${enough ? `Bắt đầu, ${seated.length} người` : 'Cần ít nhất 2 người'}</button>`
       : '<p class="status">Đã vào bàn. Chờ chủ bàn bấm bắt đầu.</p>';
   } else if (me.away) {
-    root.innerHTML = '<p class="status">Bạn đang tạm vắng vì 2 lượt liền không bấm.</p><button class="btn primary" id="backBtn">Tôi quay lại</button>';
+    root.innerHTML = '<p class="status">Bạn đang tạm vắng vì bỏ lỡ 2 lượt.</p><button class="btn primary" id="backBtn">Tôi quay lại</button>';
   } else if (me.chips === 0 && !(me.inHand && view.street !== 'showdown')) {
     root.innerHTML = '<p class="status">Bạn hết chip.</p><button class="btn primary" id="rebuyBtn"></button>';
   } else {
     const acting = view.seats[view.toAct];
-    const text = view.street === 'showdown' ? 'Ván mới sắp chia bài.' : !me.inHand ? 'Bạn sẽ được chia bài từ ván sau.' : '';
+    const text = view.street === 'showdown' ? 'Ván mới sắp chia bài.' : view.street === 'waiting' ? 'Sắp chia bài.' : !me.inHand ? 'Bạn sẽ được chia bài từ ván sau.' : '';
+    root.classList.add('talk');
     root.innerHTML = `<p class="status">${text || '<span id="waitingFor"></span>'}</p>${emotesHtml}`;
     if (!text && acting) $('waitingFor').textContent = `Đang chờ ${acting.name}${me.folded ? '. Bạn đã bỏ bài ván này' : ''}.`;
   }
@@ -58,8 +62,11 @@ function renderTurn(root, view, send) {
   const afterCall = view.pot + toCall;
   const presets = [['Ít nhất', minTo], ['½ hũ', clamp(view.currentBet + afterCall / 2)], ['Bằng hũ', clamp(view.currentBet + afterCall)], ['Tất tay', maxTo]];
   const callAll = !canCheck && toCall === view.seats[view.mySeat].chips;
+  root.classList.remove('raising');
+  const readyAt = Date.now() + 350;
   root.innerHTML = `
     ${canRaise ? `<div class="raise-row">
+      <button class="btn small sheet-close" id="raiseClose" type="button">Thôi, không cược thêm</button>
       <div class="presets">${presets.map(([label, to]) => `<button class="btn small" data-to="${to}">${label}</button>`).join('')}</div>
       <div class="slide"><button class="btn small icon" id="less" aria-label="Bớt">−</button>
       <input type="range" id="raiseRange" min="${minTo}" max="${maxTo}" step="1" value="${minTo}" aria-label="Mức cược"><button class="btn small icon" id="more" aria-label="Thêm">+</button></div></div>` : ''}
@@ -81,15 +88,20 @@ function renderTurn(root, view, send) {
       root.querySelectorAll('button').forEach((b) => { b.disabled = false; });
     }, 2500);
   };
-  $('foldBtn').onclick = () => go({ type: 'fold' });
-  $('callBtn').onclick = () => go({ type: canCheck ? 'check' : 'call' });
+  const tap = (handler) => () => { if (Date.now() >= readyAt) handler(); };
+  $('foldBtn').onclick = tap(async () => {
+    if (canCheck && !await confirmBox('Bạn đang được Xem miễn phí, không cần bỏ bài. Vẫn bỏ?', 'Vẫn bỏ', 'Không bỏ')) return;
+    go({ type: 'fold' });
+  });
+  $('callBtn').onclick = tap(() => go({ type: canCheck ? 'check' : 'call' }));
   if (!canRaise) return;
   const range = $('raiseRange');
   const show = (value) => {
     range.value = value;
     const all = Number(range.value) >= maxTo;
-    $('raiseBtn').firstElementChild.textContent = all ? `Tất tay ${money(maxTo)}` : `${verb} ${money(range.value)}`;
-    $('raiseBtn').lastElementChild.textContent = all ? 'đặt hết chip' : 'đặt cao hơn';
+    const choosing = needsSheet() && !root.classList.contains('raising');
+    $('raiseBtn').firstElementChild.textContent = choosing ? (view.currentBet ? 'Tố' : 'Cược') : all ? `Tất tay ${money(maxTo)}` : `${verb} ${money(range.value)}`;
+    $('raiseBtn').lastElementChild.textContent = choosing ? 'chọn mức' : all ? 'đặt hết chip' : 'đặt cao hơn';
     root.querySelectorAll('[data-to]').forEach((b) => b.classList.toggle('on', b.dataset.to === range.value));
   };
   range.oninput = () => {
@@ -98,7 +110,15 @@ function renderTurn(root, view, send) {
   };
   $('less').onclick = () => show(clamp(Number(range.value) - view.bigBlind));
   $('more').onclick = () => show(clamp(Number(range.value) + view.bigBlind));
-  root.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => show(Number(b.dataset.to)); });
-  $('raiseBtn').onclick = () => go({ type: 'raise', to: Number(range.value) });
+  root.querySelectorAll('[data-to]').forEach((b) => { b.onclick = () => { root.classList.add('raising'); show(Number(b.dataset.to)); }; });
+  $('raiseClose').onclick = () => { root.classList.remove('raising'); show(minTo); };
+  $('raiseBtn').onclick = tap(() => {
+    if (needsSheet() && !root.classList.contains('raising')) {
+      root.classList.add('raising');
+      show(range.value);
+      return;
+    }
+    go({ type: 'raise', to: Number(range.value) });
+  });
   show(minTo);
 }

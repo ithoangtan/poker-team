@@ -84,7 +84,7 @@ function enterRoom(mode, code) {
   $('coach').innerHTML = '';
   $('actions').innerHTML = '<p class="status">Đang kết nối tới bàn…</p>';
   $('shareBtn').hidden = mode === 'solo' || mode === 'near-guest';
-  $('shareBtn').textContent = code ? `Mời: ${code}` : 'Mời bằng mã QR';
+  $('shareBtn').innerHTML = `Mời<span class="long">${code ? `: ${code}` : ' bằng mã QR'}</span>`;
   session.stopTimer = steadyTimer(beat, 250);
   keepScreenOn();
 }
@@ -109,7 +109,21 @@ function openRelay() {
   return session.relay;
 }
 
+function canPlayOnline() {
+  if (globalThis.CompressionStream && globalThis.crypto?.subtle) return true;
+  toast('Trình duyệt này quá cũ. Cập nhật iOS lên 16.4 trở lên, hoặc dùng Chrome mới.');
+  history.replaceState(null, '', location.pathname);
+  showLobby();
+  return false;
+}
+
+function hintInAppBrowser() {
+  const inApp = /Zalo|FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|MicroMessenger|TeamsMobile/i.test(navigator.userAgent);
+  $('appHint').hidden = !inApp;
+}
+
 async function hostOnline(code, saved = null) {
+  if (!canPlayOnline()) return;
   if (!await claimHosting(code)) {
     history.replaceState(null, '', location.pathname);
     showLobby();
@@ -127,6 +141,7 @@ async function hostOnline(code, saved = null) {
 }
 
 async function joinOnline(code) {
+  if (!canPlayOnline()) return;
   sessionStorage.setItem('poker.joined', code);
   const [identity, secrets] = await Promise.all([loadIdentity(localStorage), roomSecrets(code)]);
   enterRoom('online-guest', code);
@@ -194,7 +209,7 @@ function showView(view) {
   renderTable(view, { canKick: (p) => isHost && p.id !== view.ownerId && (!view.running || Boolean(view.champion) || !p.online || p.away) });
   renderActions(view, { isHost, send, share });
   renderCoach();
-  $('blindInfo').textContent = view.handNo ? `Ván ${view.handNo} · Mù ${money(view.bigBlind / 2)}/${money(view.bigBlind)}` : '';
+  $('blindInfo').innerHTML = view.handNo ? `<span>Ván ${view.handNo} ·</span> <span><span class="long">Mù </span>${money(view.bigBlind / 2)}/${money(view.bigBlind)}</span>` : '';
   const myTurn = Boolean(view.legal);
   if (myTurn && before?.turnNo !== view.turnNo) {
     sound.play('turn');
@@ -216,13 +231,21 @@ function renderCoach() {
   }
 }
 
+function comeBack(away) {
+  if (!session.mode) return;
+  keepScreenOn();
+  if (away > 8000) session.relay?.wake();
+  if (session.link) session.link.lastBeat = 0;
+  beat();
+}
+
 function noticeText(waited) {
   const { mode, view, link, links } = session;
   if (mode === 'near-guest' && link?.lost) return 'Mất kết nối với chủ bàn. Chỗ ngồi vẫn giữ, bấm "Quét lại" để vào tiếp.';
   if (!mode?.startsWith('online')) return '';
-  if (!links && waited > 5000) return 'Mất kết nối mạng, đang tự nối lại…';
+  if (!navigator.onLine || (!links && waited > 5000)) return 'Máy bạn đang mất mạng, có mạng lại sẽ tự vào tiếp.';
   if (mode === 'online-guest' && !view && waited > 9000) return 'Chưa thấy chủ bàn. Kiểm tra lại mã, hoặc nhờ chủ bàn mở lại trang.';
-  if (mode === 'online-guest' && link?.lost) return 'Máy chủ bàn đang mất liên lạc. Ván sẽ chơi tiếp khi chủ bàn mở lại trang.';
+  if (mode === 'online-guest' && link?.lost) return 'Chưa liên lạc được với chủ bàn. Nhờ chủ bàn mở lại trang, ván sẽ tự chơi tiếp.';
   return '';
 }
 
@@ -256,6 +279,8 @@ function leaveRoom({ keepSaved = false } = {}) {
   session.stopTimer?.();
   session.release?.();
   closeNear();
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
   if (session.host && !keepSaved) localStorage.removeItem(session.mode === 'near-host' ? 'poker.near' : hostKey(session.code));
   session.link?.leave();
   session.host?.close();
@@ -276,6 +301,7 @@ async function askLeave() {
 
 let wakeLock = null;
 async function keepScreenOn() {
+  if (!session.mode || (wakeLock && !wakeLock.released)) return;
   try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
 }
 
@@ -295,7 +321,7 @@ function route() {
 async function keepOfflineCopy() {
   if (!navigator.serviceWorker || !window.isSecureContext) return;
   const hadCopy = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCopy && !session.mode && !$('near').open) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCopy && !session.mode && !$('near').open && document.activeElement !== $('nameInput')) location.reload(); });
   try { await navigator.serviceWorker.register('sw.js'); } catch { return; }
 }
 
@@ -356,8 +382,15 @@ function setup() {
   addEventListener('hashchange', route);
   addEventListener('beforeunload', (event) => { if (session.mode?.endsWith('-host') && session.view?.running) event.preventDefault(); });
   addEventListener('resize', () => session.view && showView(session.view));
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && session.mode) keepScreenOn(); });
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else comeBack(Date.now() - hiddenAt);
+  });
+  addEventListener('online', () => comeBack(Infinity));
+  addEventListener('pointerdown', () => { sound.unlock(); keepScreenOn(); }, { passive: true });
   prepareNear();
+  hintInAppBrowser();
   route();
   keepOfflineCopy();
 }

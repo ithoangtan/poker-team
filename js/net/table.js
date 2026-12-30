@@ -33,6 +33,8 @@ export class Table {
       game: G.createGame(cleanSettings(settings)),
       running: false, timeouts: {}, knownTurn: -1, turnStart: 0, deadline: 0, botAt: 0, nextHandAt: 0, ownerGoneAt: 0,
     };
+    if (saved) this.state.knownTurn = -1;
+    if (saved) this.state.nextHandAt = 0;
     this.emotes = new Map();
   }
 
@@ -95,6 +97,10 @@ export class Table {
         return true;
       default: return false;
     }
+  }
+
+  skipTime(ms) {
+    for (const key of ['turnStart', 'deadline', 'botAt', 'nextHandAt', 'ownerGoneAt']) if (this.state[key]) this.state[key] += ms;
   }
 
   welcomeBack(id) {

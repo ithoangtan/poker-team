@@ -69,7 +69,7 @@ export function advise({ equity, players, toCall, pot, canRaise }) {
     if (strength >= 1.45 && canRaise) return { move: 'raise', needed };
     return { move: 'check', needed };
   }
-  if (equity < needed || (strength < 0.85 && needed > 0.12)) return { move: 'fold', needed };
+  if (equity < needed + 0.05) return { move: 'fold', needed };
   if (strength >= 1.7 && canRaise) return { move: 'raise', needed };
   return { move: 'call', needed };
 }
